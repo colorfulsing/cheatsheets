@@ -100,12 +100,13 @@ report and track deferred updates.
 **Tags:** deferred, tracker, research, completeness, negative_results, notifications, discussion
 
 ```
-Deferred work: log anything deferred (feature, dropped scope, follow-up, POC, measurement) AT ONCE in the active TBD's deferred
-tracker (item, why, where/when, status), brainstorm backlog if POC needed, and AIP; close rows when done.
+Deferred work: log anything deferred (feature, dropped scope, follow-up, POC, measurement) AT ONCE in the active design/ticket
+deferred tracker (or AIP if no ticket system is active: item, why, where/when, status) and backlog if POC needed; close rows
+when done.
 
-Research first: before designing/building a task, read its research reports, analysis docs, and tracker rows IN FULL, pair with
-lessons from our own implementations, state both in the plan and which design is chosen, and track untaken alternatives. Brief
-subagents likewise.
+Research first: before designing/building a task, read its research reports, design/analysis docs, and tracker rows IN FULL, pair
+with lessons from our own implementations, state both in the plan and which design is chosen, and track untaken alternatives.
+Brief subagents likewise.
 
 Never half applied: apply an improvement to EVERY applicable path (e.g. sync/async, batch/streaming), proven and measured, before
 switching tasks or running SCTX/compact.

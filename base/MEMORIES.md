@@ -18,25 +18,30 @@
 
 ```
 Prefix bands (`inner/`, alphabetical load):
-  0[0-4]X_ (000–049)  base                 required: 000_cheatsheets.md, 001_misc.md                    committed
-  0[5-9]X_ (050–099)  local-only           optional: 050_local.md (machine), 051_tmp.md (dev/task tmp)  git-ignored
-  1[0-4]X_ (100–149)  features/patent      optional: licence, permissive data, patent avoidance         committed
-  1[5-9]X_ (150–199)  features/hardening   optional: error/refusal strictness, RAM, sandboxing          committed
-  2[0-4]X_ (200–249)  features/scientific  optional: benchmarking, experiments, past_tales              committed
-  2[5-9]X_ (250–299)  features/security    optional: high-security / compliance controls                committed
-  3[0-4]X_ (300–349)  features/audit       optional: 14-step dev flow, ACN, verifiable claims           committed
-  9XX_     (900–999)  project-specific     optional: repo projects (starting at 900_project.md)         committed
+  0[0-4]X_ (000–049)  base                           required: 000_cheatsheets.md, 001_misc.md                    committed
+  0[5-9]X_ (050–099)  local-only                     optional: 050_local.md (machine), 051_tmp.md (dev/task tmp)  git-ignored
+  1[0-4]X_ (100–149)  features/100_patent            optional: licence, permissive data, patent avoidance         committed
+  1[5-9]X_ (150–199)  features/150_hardening         optional: error/refusal strictness, RAM, sandboxing          committed
+  2[0-4]X_ (200–249)  features/200_scientific        optional: benchmarking, experiments, past_tales              committed
+  2[5-9]X_ (250–299)  features/250_security          optional: high-security / compliance controls                committed
+  3[0-4]X_ (300–349)  features/300_audit             optional: 14-step dev flow, ACN, verifiable claims           committed
+  3[5-9]X_ (350–399)  features/350_local_tickets     optional: local git-backed JSONL ticket registry             committed
+  4[0-4]X_ (400–449)  features/400_external_tickets  optional: external tracker (Jira/GitHub/GitLab; pick 350 or 400) committed
+  9XX_     (900–999)  project-specific               optional: repo projects (starting at 900_project.md)         committed
 
 Only 000_cheatsheets.md and 001_misc.md are required; never auto-create missing optional files unless asked.
+Well-known optional filenames: `050_local.md`, `051_tmp.md`, `900_project.md` (generic mentions of `900_project.md` as the
+project's config file are allowed in project-agnostic packs).
 Git-ignore: `./docs/memories/.gitignore` ignores `/inner/0[5-9][0-9]_*` and `/details/CSF_0[5-9][0-9]_*`.
 Local setup (only if user wants 050_local.md): ask for vars → CSF_050_000, machine notes → CSF_050_001, hardware → CSF_050_002,
 local tools → CSF_050_003.
 
 One-way isolation (plug-and-play):
-- base (000–049) NEVER cites 050–099, 100–349, or 900–999.
-- Feature packs (100–349) cite ONLY base (000–049) or their own band — NEVER other packs, 050–099, or 900–999.
+- base (000–049) NEVER cites specific `CSF_050–099`, `CSF_100–449`, or `CSF_900–999` memory IDs.
+- Feature packs (100–449) cite ONLY base (`CSF_000–049`) or their own band — NEVER specific IDs in other packs, `050–099`, or
+  `900–999`.
 - Project files (900–999) may cite base and installed feature packs.
-- Machine-specific values live ONLY in 050_local.md (or `details/` guides marked "machine-specific").
+- Machine-specific values live ONLY in `050_local.md` (or `details/` guides marked "machine-specific").
 
 IDs: `CSF_<file>_<NNN>` (0-indexed, 3 digits); `CSFM_<NNN>` only here. New = max in file + 1. Never renumber or reuse an ID or
 rule number. Cite only live memory IDs.
