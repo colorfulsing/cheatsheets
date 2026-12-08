@@ -9,6 +9,10 @@
 ```
 ACR   Audit Code Review — review uncommitted changes (`git diff HEAD` + untracked, incl. submodules) or named scope against
       memory rules; record findings + fixes in an analysis doc; PWAC.
+      Passes (some bugs need more than one look), at most 4: Pass 1 finds possible bugs (none → done);
+      Pass 2 confirms/refutes each independently (fresh read, reproduce/test, no pass-1 reasoning; none
+      confirmed → stop); passes 3–4 only while the previous pass changed something. The analysis doc
+      records each finding's verdict per pass; only confirmed findings are reported.
 DCAF  Double-Check And Fix — re-check each finding on code; fix if still valid, else report back.
 ACN   Audit Code Now — launch independent read-only audit agent for hidden shortcuts (caps, early exits, silent clamps/fallbacks,
       subsets, weak baselines, sabotage) per CSF_300_002 + `./docs/memories/details/CSF_300_002/audit_agent_prompt.md`: neutral

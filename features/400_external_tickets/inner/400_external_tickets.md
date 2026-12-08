@@ -23,3 +23,27 @@ For projects using an external tracker (Jira, GitHub Issues, GitLab Issues, Line
 6. Lifecycle sync & secrets: update external status/links via configured CLI/MCP when available & permitted (else report
    required transitions); never store tracker API tokens or credentials in repo files, memories, or AIP resumes.
 ```
+
+---
+
+## Memory #CSF_400_001:
+
+**Title:** tiny_ticket_cli — install, config, commands, capabilities
+
+**Tags:** tickets, tiny_ticket_cli, ttc, jira, github, gitlab, install, config, scopes
+
+```
+Preferred external-tracker CLI: `tiny_ticket_cli` (`ttc`) at `<cheatsheets>/tools/tiny_ticket_cli`.
+Install: `cargo install --path <cheatsheets>/tools/tiny_ticket_cli`.
+Global tokens: `~/.local/share/cheatsheets/tiny_ticket_cli/config.json` (mode 0600; env overrides
+`TINY_TICKET_CLI_*`); never in repo/AIP. Project config: `.tiny_ticket_cli.json` at repo root
+(`system`, `prefix`, project key/repo/path, Jira issue types).
+Jira scoped API tokens: `base_url = https://api.atlassian.com/ex/jira/<cloudId>` +
+`browse_base_url = https://<site>.atlassian.net`; classic tokens use the site URL for both.
+Commands: `ttc check|capabilities|list|create|subtask|attach|comment|promote`; global `--json`,
+`--dry-run`; `ttc config init/check`, `ttc project init`.
+Capabilities: Jira create/list/attach/comment/subtask native, promote conditional; GitHub attach
+unsupported, promote/subtask emulated; GitLab attach/subtask emulated, promote plan-gated.
+No delete/transition/arbitrary-edit commands. Never invent IDs; use the created key.
+Full guide: `./docs/memories/details/CSF_400_001/tiny_ticket_cli.md`.
+```
