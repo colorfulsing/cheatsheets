@@ -110,8 +110,30 @@ impl JiraBackend {
         if self.api_version == 2 {
             Value::String(text.to_string())
         } else {
-            markdown_to_adf(text)
+            markdown_to_adf_v2(text)
         }
+    }
+
+    fn fetch_transitions(&self, id: &TicketId) -> Result<Vec<Value>> {
+        let response = self
+            .request(
+                reqwest::Method::GET,
+                &format!(
+                    "/rest/api/{}/issue/{}/transitions",
+                    self.api_version,
+                    id.jira_key()
+                ),
+            )
+            .send()?;
+        if !response.status().is_success() {
+            return Err(self.error_from_response(response, "list transitions"));
+        }
+        let value: Value = response.json()?;
+        Ok(value
+            .get("transitions")
+            .and_then(Value::as_array)
+            .cloned()
+            .unwrap_or_default())
     }
 
     fn error_from_response(&self, response: reqwest::blocking::Response, context: &str) -> Error {
@@ -364,7 +386,7 @@ impl TicketSystem for JiraBackend {
 
     fn comment(&self, id: &TicketId, body: &str) -> Result<()> {
         let payload = if self.api_version == 3 {
-            json!({ "body": markdown_to_adf(body) })
+            json!({ "body": markdown_to_adf_v2(body) })
         } else {
             json!({ "body": body })
         };
@@ -383,6 +405,104 @@ impl TicketSystem for JiraBackend {
             return Err(self.error_from_response(response, "comment"));
         }
         Ok(())
+    }
+
+    fn update_description(&self, id: &TicketId, description: &str) -> Result<()> {
+        let payload = json!({ "fields": { "description": self.text_to_adf(description) } });
+        let response = self
+            .request(
+                reqwest::Method::PUT,
+                &format!("/rest/api/{}/issue/{}", self.api_version, id.jira_key()),
+            )
+            .json(&payload)
+            .send()?;
+        if !response.status().is_success() {
+            return Err(self.error_from_response(response, "update description"));
+        }
+        Ok(())
+    }
+
+    fn list_transitions(&self, id: &TicketId) -> Result<Vec<String>> {
+        let transitions = self.fetch_transitions(id)?;
+        Ok(transitions
+            .iter()
+            .filter_map(|t| {
+                let name = t.get("name").and_then(Value::as_str).unwrap_or("");
+                let to = t
+                    .get("to")
+                    .and_then(|v| v.get("name"))
+                    .and_then(Value::as_str)
+                    .unwrap_or("");
+                if name.is_empty() {
+                    None
+                } else if to.is_empty() {
+                    Some(name.to_string())
+                } else {
+                    Some(format!("{name} -> {to}"))
+                }
+            })
+            .collect())
+    }
+
+    fn transition(&self, id: &TicketId, to: &str) -> Result<String> {
+        let transitions = self.fetch_transitions(id)?;
+        let wanted = to.trim().to_ascii_lowercase();
+        let mut chosen: Option<(String, String)> = None;
+        for t in &transitions {
+            let tid = t.get("id").and_then(Value::as_str).unwrap_or("");
+            let name = t.get("name").and_then(Value::as_str).unwrap_or("");
+            let target = t
+                .get("to")
+                .and_then(|v| v.get("name"))
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            if tid.is_empty() {
+                continue;
+            }
+            if name.eq_ignore_ascii_case(&wanted) || target.eq_ignore_ascii_case(&wanted) {
+                chosen = Some((tid.to_string(), target.to_string()));
+                break;
+            }
+        }
+        let (transition_id, applied) = chosen.ok_or_else(|| {
+            let available: Vec<String> = transitions
+                .iter()
+                .filter_map(|t| {
+                    t.get("to")
+                        .and_then(|v| v.get("name"))
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                })
+                .collect();
+            Error::InvalidArgument(format!(
+                "no transition to {to:?}; available: {}",
+                if available.is_empty() {
+                    "(none)".to_string()
+                } else {
+                    available.join(", ")
+                }
+            ))
+        })?;
+        let payload = json!({ "transition": { "id": transition_id } });
+        let response = self
+            .request(
+                reqwest::Method::POST,
+                &format!(
+                    "/rest/api/{}/issue/{}/transitions",
+                    self.api_version,
+                    id.jira_key()
+                ),
+            )
+            .json(&payload)
+            .send()?;
+        if !response.status().is_success() {
+            return Err(self.error_from_response(response, "transition"));
+        }
+        Ok(if applied.is_empty() {
+            to.to_string()
+        } else {
+            applied
+        })
     }
 
     fn promote_to_epic(&self, id: &TicketId) -> Result<()> {
@@ -406,6 +526,7 @@ impl TicketSystem for JiraBackend {
     }
 }
 
+#[allow(dead_code)]
 fn markdown_to_adf(text: &str) -> Value {
     fn flush_paragraph(content: &mut Vec<Value>, paragraph: &mut Vec<String>) {
         if paragraph.is_empty() {
@@ -506,6 +627,240 @@ fn markdown_to_adf(text: &str) -> Value {
     json!({ "type": "doc", "version": 1, "content": content })
 }
 
+fn push_plain(out: &mut Vec<Value>, buf: &mut String) {
+    if buf.is_empty() {
+        return;
+    }
+    let text = std::mem::take(buf);
+    out.push(json!({ "type": "text", "text": text }));
+}
+
+fn find_char(chars: &[char], from: usize, target: char) -> Option<usize> {
+    (from..chars.len()).find(|&j| chars[j] == target)
+}
+
+fn find_pair(chars: &[char], from: usize, a: char, b: char) -> Option<usize> {
+    let mut j = from;
+    while j + 1 < chars.len() {
+        if chars[j] == a && chars[j + 1] == b {
+            return Some(j);
+        }
+        j += 1;
+    }
+    None
+}
+
+fn find_link(chars: &[char], start: usize) -> Option<(usize, usize, usize)> {
+    let label_end = find_char(chars, start + 1, ']')?;
+    if label_end + 1 >= chars.len() || chars[label_end + 1] != '(' {
+        return None;
+    }
+    let url_start = label_end + 2;
+    let url_end = find_char(chars, url_start, ')')?;
+    Some((label_end, url_start, url_end))
+}
+
+/// Inline markdown -> ADF content nodes: `code`, **bold**, *italic* / _italic_, [text](url).
+fn inline_to_adf(text: &str) -> Vec<Value> {
+    let chars: Vec<char> = text.chars().collect();
+    let n = chars.len();
+    let mut out: Vec<Value> = Vec::new();
+    let mut buf = String::new();
+    let mut i = 0usize;
+    while i < n {
+        if chars[i] == '`' {
+            if let Some(end) = find_char(&chars, i + 1, '`') {
+                push_plain(&mut out, &mut buf);
+                let code: String = chars[i + 1..end].iter().copied().collect();
+                out.push(json!({ "type": "text", "text": code, "marks": [{ "type": "code" }] }));
+                i = end + 1;
+                continue;
+            }
+        }
+        if chars[i] == '*' && i + 1 < n && chars[i + 1] == '*' {
+            if let Some(end) = find_pair(&chars, i + 2, '*', '*') {
+                push_plain(&mut out, &mut buf);
+                let strong: String = chars[i + 2..end].iter().copied().collect();
+                out.push(json!({ "type": "text", "text": strong, "marks": [{ "type": "strong" }] }));
+                i = end + 2;
+                continue;
+            }
+        }
+        if chars[i] == '[' {
+            if let Some((label_end, url_start, url_end)) = find_link(&chars, i) {
+                push_plain(&mut out, &mut buf);
+                let label: String = chars[i + 1..label_end].iter().copied().collect();
+                let href: String = chars[url_start..url_end].iter().copied().collect();
+                out.push(json!({ "type": "text", "text": label, "marks": [{ "type": "link", "attrs": { "href": href } }] }));
+                i = url_end + 1;
+                continue;
+            }
+        }
+        if chars[i] == '*' || chars[i] == '_' {
+            let marker = chars[i];
+            if let Some(end) = find_char(&chars, i + 1, marker) {
+                if end > i + 1 {
+                    push_plain(&mut out, &mut buf);
+                    let em: String = chars[i + 1..end].iter().copied().collect();
+                    out.push(json!({ "type": "text", "text": em, "marks": [{ "type": "em" }] }));
+                    i = end + 1;
+                    continue;
+                }
+            }
+        }
+        buf.push(chars[i]);
+        i += 1;
+    }
+    push_plain(&mut out, &mut buf);
+    if out.is_empty() {
+        out.push(json!({ "type": "text", "text": "" }));
+    }
+    out
+}
+
+/// Markdown -> ADF with headings (1-3), fenced code, grouped bullet/ordered lists, and inline marks.
+fn markdown_to_adf_v2(text: &str) -> Value {
+    fn flush_para(content: &mut Vec<Value>, paragraph: &mut Vec<String>) {
+        if paragraph.is_empty() {
+            return;
+        }
+        let joined = paragraph.join(" ");
+        paragraph.clear();
+        let trimmed = joined.trim();
+        if trimmed.is_empty() {
+            return;
+        }
+        content.push(json!({ "type": "paragraph", "content": inline_to_adf(trimmed) }));
+    }
+    fn flush_bullets(content: &mut Vec<Value>, bullets: &mut Vec<Value>) {
+        if bullets.is_empty() {
+            return;
+        }
+        let items = std::mem::take(bullets);
+        content.push(json!({ "type": "bulletList", "content": items }));
+    }
+    fn flush_ordered(content: &mut Vec<Value>, ordered: &mut Vec<Value>) {
+        if ordered.is_empty() {
+            return;
+        }
+        let items = std::mem::take(ordered);
+        content.push(json!({ "type": "orderedList", "content": items }));
+    }
+
+    let mut content: Vec<Value> = Vec::new();
+    let mut paragraph: Vec<String> = Vec::new();
+    let mut bullets: Vec<Value> = Vec::new();
+    let mut ordered: Vec<Value> = Vec::new();
+    let mut in_code = false;
+    let mut code_lang: Option<String> = None;
+    let mut code_lines: Vec<String> = Vec::new();
+
+    for line in text.lines() {
+        if let Some(rest) = line.trim_start().strip_prefix("```") {
+            flush_para(&mut content, &mut paragraph);
+            flush_bullets(&mut content, &mut bullets);
+            flush_ordered(&mut content, &mut ordered);
+            if in_code {
+                let lang = code_lang.take().unwrap_or_else(|| "text".to_string());
+                content.push(json!({
+                    "type": "codeBlock",
+                    "attrs": { "language": lang },
+                    "content": [{ "type": "text", "text": code_lines.join("\n") }]
+                }));
+                code_lines.clear();
+                in_code = false;
+            } else {
+                in_code = true;
+                let language = rest.trim();
+                code_lang = if language.is_empty() {
+                    None
+                } else {
+                    Some(language.to_string())
+                };
+            }
+            continue;
+        }
+        if in_code {
+            code_lines.push(line.to_string());
+            continue;
+        }
+
+        let trimmed = line.trim_start();
+        let heading = if let Some(r) = trimmed.strip_prefix("### ") {
+            Some((3usize, r))
+        } else if let Some(r) = trimmed.strip_prefix("## ") {
+            Some((2usize, r))
+        } else if let Some(r) = trimmed.strip_prefix("# ") {
+            Some((1usize, r))
+        } else {
+            None
+        };
+        if let Some((level, r)) = heading {
+            flush_para(&mut content, &mut paragraph);
+            flush_bullets(&mut content, &mut bullets);
+            flush_ordered(&mut content, &mut ordered);
+            content.push(json!({
+                "type": "heading",
+                "attrs": { "level": level },
+                "content": inline_to_adf(r.trim())
+            }));
+            continue;
+        }
+
+        if let Some(r) = trimmed.strip_prefix("- ") {
+            flush_para(&mut content, &mut paragraph);
+            flush_ordered(&mut content, &mut ordered);
+            bullets.push(json!({
+                "type": "listItem",
+                "content": [{ "type": "paragraph", "content": inline_to_adf(r.trim()) }]
+            }));
+            continue;
+        }
+
+        let ordered_item = trimmed
+            .split_once(". ")
+            .filter(|(num, _)| !num.is_empty() && num.chars().all(|c| c.is_ascii_digit()))
+            .map(|(_, rest)| rest);
+        if let Some(r) = ordered_item {
+            flush_para(&mut content, &mut paragraph);
+            flush_bullets(&mut content, &mut bullets);
+            ordered.push(json!({
+                "type": "listItem",
+                "content": [{ "type": "paragraph", "content": inline_to_adf(r.trim()) }]
+            }));
+            continue;
+        }
+
+        if trimmed.is_empty() {
+            flush_para(&mut content, &mut paragraph);
+            flush_bullets(&mut content, &mut bullets);
+            flush_ordered(&mut content, &mut ordered);
+            continue;
+        }
+
+        flush_bullets(&mut content, &mut bullets);
+        flush_ordered(&mut content, &mut ordered);
+        paragraph.push(trimmed.to_string());
+    }
+
+    if in_code {
+        let lang = code_lang.unwrap_or_else(|| "text".to_string());
+        content.push(json!({
+            "type": "codeBlock",
+            "attrs": { "language": lang },
+            "content": [{ "type": "text", "text": code_lines.join("\n") }]
+        }));
+    }
+    flush_para(&mut content, &mut paragraph);
+    flush_bullets(&mut content, &mut bullets);
+    flush_ordered(&mut content, &mut ordered);
+
+    if content.is_empty() {
+        content.push(json!({ "type": "paragraph", "content": [] }));
+    }
+    json!({ "type": "doc", "version": 1, "content": content })
+}
+
 fn nonempty_or<'a>(value: &'a str, fallback: &'a str) -> &'a str {
     if value.trim().is_empty() {
         fallback
@@ -529,6 +884,16 @@ mod tests {
         let content = doc["content"].as_array().unwrap();
         assert_eq!(content[0]["type"], "heading");
         assert_eq!(content[1]["type"], "paragraph");
+    }
+
+    #[test]
+    fn adf_v2_handles_inline_and_lists() {
+        let doc = markdown_to_adf_v2("- a `x`\n- b **y**\n\n1. one\n2. two");
+        let text = doc.to_string();
+        assert!(text.contains("bulletList"));
+        assert!(text.contains("orderedList"));
+        assert!(text.contains("\"code\""));
+        assert!(text.contains("\"strong\""));
     }
 
     #[test]

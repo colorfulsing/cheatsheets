@@ -40,10 +40,17 @@ Global tokens: `~/.local/share/cheatsheets/tiny_ticket_cli/config.json` (mode 06
 (`system`, `prefix`, project key/repo/path, Jira issue types).
 Jira scoped API tokens: `base_url = https://api.atlassian.com/ex/jira/<cloudId>` +
 `browse_base_url = https://<site>.atlassian.net`; classic tokens use the site URL for both.
-Commands: `ttc check|capabilities|list|create|subtask|attach|comment|promote`; global `--json`,
-`--dry-run`; `ttc config init/check`, `ttc project init`.
-Capabilities: Jira create/list/attach/comment/subtask native, promote conditional; GitHub attach
-unsupported, promote/subtask emulated; GitLab attach/subtask emulated, promote plan-gated.
-No delete/transition/arbitrary-edit commands. Never invent IDs; use the created key.
+Commands: `ttc check|capabilities|list|create|subtask|attach|comment|promote|edit|transition`; global
+`--json`, `--dry-run`; `ttc config init/check`, `ttc project init`.
+`ttc edit <ID> --description-file <md>` updates the description (Jira: markdown -> ADF, so headings,
+grouped bullet/ordered lists, `code`, **bold**, *italic*, [links](url) render; tables/nested lists
+stay plain). `ttc transition <ID> --list` shows transitions; `ttc transition <ID> --to "<status>"` applies
+one (matches the transition name or destination status, case-insensitive).
+Capabilities: Jira create/list/attach/comment/subtask native, promote conditional, edit/transition
+native; GitHub attach/edit/transition unsupported, promote/subtask emulated; GitLab attach/subtask
+emulated, edit/transition unsupported, promote plan-gated.
+Jira scoped-API-token scopes needed: `read:jira-work`, `write:jira-work`, `read:jira-user` (classic
+tokens instead need project permissions Browse Projects / Create Issues / Edit Issues / Transition
+Issues / Add Comments / Create Attachments). Never invent IDs; use the created key.
 Full guide: `./docs/memories/details/CSF_400_001/tiny_ticket_cli.md`.
 ```

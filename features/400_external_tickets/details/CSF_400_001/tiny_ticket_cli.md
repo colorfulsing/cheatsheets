@@ -3,7 +3,9 @@
 Detail of memory **CSF_400_001** (`features/400_external_tickets/inner/400_external_tickets.md`).
 Read when installing, configuring, or troubleshooting the external-ticket CLI.
 
-`ttc` is a thin REST client, not an SDK. It has no delete, transition, or arbitrary-edit command.
+`ttc` is a thin REST client, not an SDK. It has no delete or arbitrary value-edit command; Jira
+supports `edit` (description, markdown -> ADF) and `transition` (list/apply workflow status), and
+GitHub/GitLab return unsupported for those.
 
 ## 1. Install
 
@@ -88,7 +90,7 @@ Scoped-token scopes for the commands below: `read:jira-work`, `write:jira-work`,
 |---|---|
 | `check` | `read:jira-user` |
 | `list` | `read:jira-work` |
-| `create`, `subtask`, `promote`, `comment`, `attach` | `write:jira-work` |
+| `create`, `subtask`, `promote`, `comment`, `attach`, `edit`, `transition` | `write:jira-work` |
 
 ## 3. Project configuration
 
@@ -161,6 +163,9 @@ ttc subtask --parent ID --title TITLE [--description TEXT] [--description-file F
 ttc attach ID FILE...
 ttc comment ID [--body TEXT] [--body-file FILE]   # stdin if neither
 ttc promote ID [--to epic]
+ttc edit ID [--description TEXT] [--description-file FILE]
+ttc transition ID --list
+ttc transition ID --to STATUS
 ttc id RAW_ID
 ```
 
@@ -176,6 +181,9 @@ ttc subtask --parent ED-27 --title "Retry endpoint tests" --description-file tes
 ttc attach ED-27 ./report.md
 ttc comment ED-27 --body-file review.md
 ttc promote ED-27
+ttc edit ED-27 --description-file design.md      # markdown -> ADF
+ttc transition ED-27 --list                      # available transitions
+ttc transition ED-27 --to 'In Progress'
 ttc id ED-42          # -> ED0042 / ED-42 / 42
 ```
 
@@ -187,6 +195,10 @@ ttc id ED-42          # -> ED0042 / ED-42 / 42
   `{canonical,jira_key,number,prefix}`.
 - `create --parent ID` creates a sub-ticket; `subtask` is an alias.
 - `promote` only accepts `--to epic`; other values are rejected.
+- `edit` replaces the description (markdown rendered to ADF when `api_version = 3`); input from
+  `--description`, `--description-file`, or stdin.
+- `transition --list` prints `transition name -> destination status`; `--to STATUS` matches the
+  transition name or the destination status (case-insensitive).
 - `comment` reads stdin when neither `--body` nor `--body-file` is given.
 - `attach` accepts multiple files.
 - `list` defaults to 20 items; the table columns are id, kind, status, title.
@@ -232,7 +244,8 @@ Never invent an ID: read the created key or ask the user.
 - Tokens are never printed; HTTP error bodies are truncated and the token is redacted.
 - Use a dedicated Jira service account with only Browse Projects, Create Issues, Create
   Attachments, Add Comments, and (only for `promote`) Edit Issues.
-- The tool has no delete, transition, or arbitrary-edit command by design.
+- The tool has no delete or arbitrary value-edit command by design; `edit` (description) and
+  `transition` (workflow status) are supported on Jira and return unsupported on GitHub/GitLab.
 - Scoped tokens: `read:jira-work`, `write:jira-work`, `read:jira-user`. Do not grant
   `manage:jira-project`, `manage:jira-configuration`, delete scopes, or admin scopes.
 

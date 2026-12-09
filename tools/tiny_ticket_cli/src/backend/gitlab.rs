@@ -311,6 +311,24 @@ impl TicketSystem for GitlabBackend {
         Ok(())
     }
 
+    fn update_description(&self, _id: &TicketId, _description: &str) -> Result<()> {
+        Err(Error::Unsupported(
+            "editing descriptions is not implemented for GitLab".into(),
+        ))
+    }
+
+    fn list_transitions(&self, _id: &TicketId) -> Result<Vec<String>> {
+        Err(Error::Unsupported(
+            "status transitions are not supported by GitLab issues".into(),
+        ))
+    }
+
+    fn transition(&self, _id: &TicketId, _to: &str) -> Result<String> {
+        Err(Error::Unsupported(
+            "status transitions are not supported by GitLab issues".into(),
+        ))
+    }
+
     fn promote_to_epic(&self, _id: &TicketId) -> Result<()> {
         Err(Error::Unsupported(
             "GitLab Epics are group-level and require a paid plan; a project issue cannot be promoted to an Epic via the REST API".into(),

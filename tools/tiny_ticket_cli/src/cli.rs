@@ -58,6 +58,10 @@ pub enum Command {
     Comment(CommentArgs),
     /// Promote an existing ticket to an EPIC (backend-dependent)
     Promote(PromoteArgs),
+    /// Update an existing ticket's description (markdown)
+    Edit(EditArgs),
+    /// List or apply a workflow status transition
+    Transition(TransitionArgs),
     /// Show canonical/native ID mapping
     Id { raw: String },
 }
@@ -149,6 +153,26 @@ pub struct PromoteArgs {
     pub id: String,
     #[arg(long, default_value = "epic")]
     pub to: String,
+}
+
+#[derive(Args, Debug)]
+pub struct EditArgs {
+    pub id: String,
+    #[arg(long)]
+    pub description: Option<String>,
+    #[arg(long)]
+    pub description_file: Option<PathBuf>,
+}
+
+#[derive(Args, Debug)]
+pub struct TransitionArgs {
+    pub id: String,
+    /// Target status name (matches the transition name or the destination status)
+    #[arg(long)]
+    pub to: Option<String>,
+    /// List the available transitions instead of applying one
+    #[arg(long)]
+    pub list: bool,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -391,6 +415,56 @@ fn run_inner() -> Result<()> {
             }
             backend.promote_to_epic(&id)?;
             println!("promoted {id} to epic");
+            Ok(())
+        }
+        Command::Edit(args) => {
+            let id = TicketId::parse(&args.id, &prefix)?;
+            let description =
+                read_body(args.description.clone(), args.description_file.as_deref())?;
+            if cli.dry_run {
+                println!("would update description of {id}");
+                return Ok(());
+            }
+            backend.update_description(&id, &description)?;
+            if cli.json {
+                print_json(&serde_json::json!({"id": id.canonical(), "updated": true}))?;
+            } else {
+                println!("updated description of {id}");
+            }
+            Ok(())
+        }
+        Command::Transition(args) => {
+            let id = TicketId::parse(&args.id, &prefix)?;
+            if cli.dry_run {
+                if args.list {
+                    println!("would list transitions of {id}");
+                } else {
+                    println!("would transition {id} to {:?}", args.to);
+                }
+                return Ok(());
+            }
+            if args.list {
+                let transitions = backend.list_transitions(&id)?;
+                if cli.json {
+                    print_json(&transitions)?;
+                } else if transitions.is_empty() {
+                    println!("no transitions available");
+                } else {
+                    for name in &transitions {
+                        println!("{name}");
+                    }
+                }
+                return Ok(());
+            }
+            let to = args.to.clone().ok_or_else(|| {
+                Error::InvalidArgument("--to is required unless --list is given".into())
+            })?;
+            let applied = backend.transition(&id, &to)?;
+            if cli.json {
+                print_json(&serde_json::json!({"id": id.canonical(), "status": applied}))?;
+            } else {
+                println!("{id} -> {applied}");
+            }
             Ok(())
         }
         Command::Id { raw } => {

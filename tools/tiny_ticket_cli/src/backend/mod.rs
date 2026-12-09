@@ -57,6 +57,9 @@ pub trait TicketSystem {
     fn attach(&self, id: &TicketId, files: &[PathBuf]) -> Result<Vec<Attachment>>;
     fn comment(&self, id: &TicketId, body: &str) -> Result<()>;
     fn promote_to_epic(&self, id: &TicketId) -> Result<()>;
+    fn update_description(&self, id: &TicketId, description: &str) -> Result<()>;
+    fn list_transitions(&self, id: &TicketId) -> Result<Vec<String>>;
+    fn transition(&self, id: &TicketId, to: &str) -> Result<String>;
 }
 
 pub fn build(project: &ProjectConfig, global: &GlobalConfig) -> Result<Box<dyn TicketSystem>> {

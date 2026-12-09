@@ -285,6 +285,24 @@ impl TicketSystem for GithubBackend {
         Ok(())
     }
 
+    fn update_description(&self, _id: &TicketId, _description: &str) -> Result<()> {
+        Err(Error::Unsupported(
+            "editing descriptions is not implemented for GitHub".into(),
+        ))
+    }
+
+    fn list_transitions(&self, _id: &TicketId) -> Result<Vec<String>> {
+        Err(Error::Unsupported(
+            "status transitions are not supported by GitHub issues".into(),
+        ))
+    }
+
+    fn transition(&self, _id: &TicketId, _to: &str) -> Result<String> {
+        Err(Error::Unsupported(
+            "status transitions are not supported by GitHub issues".into(),
+        ))
+    }
+
     fn promote_to_epic(&self, id: &TicketId) -> Result<()> {
         let payload = json!({ "labels": [self.epic_label] });
         let response = self

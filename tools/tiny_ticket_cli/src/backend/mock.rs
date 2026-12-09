@@ -93,6 +93,22 @@ impl TicketSystem for MockBackend {
         Ok(())
     }
 
+    fn update_description(&self, _id: &TicketId, _description: &str) -> Result<()> {
+        Ok(())
+    }
+
+    fn list_transitions(&self, _id: &TicketId) -> Result<Vec<String>> {
+        Ok(vec![
+            "Open".to_string(),
+            "In Progress".to_string(),
+            "Done".to_string(),
+        ])
+    }
+
+    fn transition(&self, _id: &TicketId, to: &str) -> Result<String> {
+        Ok(to.to_string())
+    }
+
     fn promote_to_epic(&self, _id: &TicketId) -> Result<()> {
         Ok(())
     }
