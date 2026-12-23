@@ -53,6 +53,14 @@ Regenerating: keep header (update date), rebuild body from `function_map.md` + c
 ones, append new ones; cite `function_map.md` by section name (`§ 1. STARTUP (PidLock::acquire)`), NEVER line numbers; cite
 design docs by relative path. Order: code → `function_map.md` → `flow/` → dates → AIP.
 
+Large maps (index + areas): a map that would exceed ~2,000 lines is split — `function_map.md` becomes an index
+(header, crate/component graph if any, one line per section with its number, title, file and content; the first short
+sections may stay), and the sections go to `function_maps/<area>.md`, one file per code area, each under ~2,000 lines.
+Section numbers stay unique in the whole Flow Path and never restart per part (a "§ 14" reference stays valid);
+every part file has the standard header; flow files and other cheatsheets cite a section by number and function name,
+never by its part file (the index says where it is); an update edits the part file plus the index line when a section is
+added, renamed or moved.
+
 Mermaid: quote any node containing parentheses and keep `()`: `["Item::open(base, id)"]`.
 Guide: `./docs/memories/details/CSF_000_001/mermaid_syntax.md` (read when writing diagrams).
 
