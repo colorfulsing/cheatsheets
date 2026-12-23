@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use reqwest::blocking::Client;
 use reqwest::header::ACCEPT;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::config::GithubGlobalConfig;
 use crate::error::{Error, Result};
@@ -12,7 +12,7 @@ use crate::ticket::{
     Attachment, Capabilities, Capability, CreatedTicket, NewTicket, Ticket, TicketKind,
 };
 
-use super::{redact, truncate, ListOptions, TicketSystem};
+use super::{ListOptions, TicketSystem, redact, truncate};
 
 #[derive(Clone)]
 pub struct GithubBackend {
@@ -78,7 +78,10 @@ impl GithubBackend {
                 .and_then(Value::as_str)
                 .unwrap_or("")
                 .to_string(),
-            status: value.get("state").and_then(Value::as_str).map(str::to_string),
+            status: value
+                .get("state")
+                .and_then(Value::as_str)
+                .map(str::to_string),
             kind: value.get("labels").and_then(Value::as_array).map(|labels| {
                 let names: Vec<&str> = labels
                     .iter()
@@ -111,14 +114,12 @@ impl GithubBackend {
         Error::Backend(format!("GitHub {context} failed with {status}: {body}"))
     }
 
-    fn append_subtask_line(
-        &self,
-        parent: &TicketId,
-        child: &TicketId,
-        title: &str,
-    ) -> Result<()> {
+    fn append_subtask_line(&self, parent: &TicketId, child: &TicketId, title: &str) -> Result<()> {
         let response = self
-            .request(reqwest::Method::GET, &self.issue_path(&parent.number_string()))
+            .request(
+                reqwest::Method::GET,
+                &self.issue_path(&parent.number_string()),
+            )
             .send()?;
         if !response.status().is_success() {
             return Err(self.error_from_response(response, "read parent for subtask"));
@@ -205,6 +206,8 @@ impl TicketSystem for GithubBackend {
             comment: Capability::Native,
             promote_to_epic: Capability::Emulated,
             create_subticket: Capability::Emulated,
+            update_description: Capability::Unsupported,
+            transition: Capability::Unsupported,
         }
     }
 
@@ -225,11 +228,7 @@ impl TicketSystem for GithubBackend {
         self.create_inner(ticket, None)
     }
 
-    fn create_subticket(
-        &self,
-        parent: &TicketId,
-        ticket: &NewTicket,
-    ) -> Result<CreatedTicket> {
+    fn create_subticket(&self, parent: &TicketId, ticket: &NewTicket) -> Result<CreatedTicket> {
         self.create_inner(ticket, Some(parent))
     }
 

@@ -42,6 +42,8 @@ pub struct Capabilities {
     pub comment: Capability,
     pub promote_to_epic: Capability,
     pub create_subticket: Capability,
+    pub update_description: Capability,
+    pub transition: Capability,
 }
 
 #[derive(Debug, Clone)]

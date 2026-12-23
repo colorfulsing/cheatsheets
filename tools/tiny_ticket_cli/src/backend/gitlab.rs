@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use reqwest::blocking::Client;
 use reqwest::header::ACCEPT;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::config::GitlabGlobalConfig;
 use crate::error::{Error, Result};
@@ -12,7 +12,7 @@ use crate::ticket::{
     Attachment, Capabilities, Capability, CreatedTicket, NewTicket, Ticket, TicketKind,
 };
 
-use super::{redact, truncate, ListOptions, TicketSystem};
+use super::{ListOptions, TicketSystem, redact, truncate};
 
 #[derive(Clone)]
 pub struct GitlabBackend {
@@ -69,11 +69,7 @@ impl GitlabBackend {
     }
 
     fn issue_path(&self, iid: &str) -> String {
-        format!(
-            "/api/v4/projects/{}/issues/{}",
-            self.project_segment(),
-            iid
-        )
+        format!("/api/v4/projects/{}/issues/{}", self.project_segment(), iid)
     }
 
     fn parse_issue(&self, value: &Value) -> Option<Ticket> {
@@ -87,7 +83,10 @@ impl GitlabBackend {
                 .and_then(Value::as_str)
                 .unwrap_or("")
                 .to_string(),
-            status: value.get("state").and_then(Value::as_str).map(str::to_string),
+            status: value
+                .get("state")
+                .and_then(Value::as_str)
+                .map(str::to_string),
             kind: value
                 .get("issue_type")
                 .and_then(Value::as_str)
@@ -124,6 +123,8 @@ impl TicketSystem for GitlabBackend {
             comment: Capability::Native,
             promote_to_epic: Capability::PlanGated,
             create_subticket: Capability::Emulated,
+            update_description: Capability::Unsupported,
+            transition: Capability::Unsupported,
         }
     }
 
@@ -178,16 +179,13 @@ impl TicketSystem for GitlabBackend {
         Ok(CreatedTicket::new(&id, iid.to_string(), url))
     }
 
-    fn create_subticket(
-        &self,
-        parent: &TicketId,
-        ticket: &NewTicket,
-    ) -> Result<CreatedTicket> {
+    fn create_subticket(&self, parent: &TicketId, ticket: &NewTicket) -> Result<CreatedTicket> {
         let created = self.create(ticket)?;
         let project_id = self.numeric_project_id()?;
-        let iid: u64 = created.native_key.parse().map_err(|_| {
-            Error::Backend("GitLab returned a non-numeric issue iid".into())
-        })?;
+        let iid: u64 = created
+            .native_key
+            .parse()
+            .map_err(|_| Error::Backend("GitLab returned a non-numeric issue iid".into()))?;
         let payload = json!({
             "target_project_id": project_id,
             "target_issue_iid": iid,
@@ -200,14 +198,16 @@ impl TicketSystem for GitlabBackend {
             .json(&payload)
             .send()?;
         if !response.status().is_success() {
-            return Err(self.error_from_response(
-                response,
-                "link subtask (the child issue was created)",
-            ));
+            return Err(
+                self.error_from_response(response, "link subtask (the child issue was created)")
+            );
         }
         self.comment(
             parent,
-            &format!("Created child issue #{}: {}", created.native_key, ticket.title),
+            &format!(
+                "Created child issue #{}: {}",
+                created.native_key, ticket.title
+            ),
         )?;
         Ok(created)
     }
@@ -282,10 +282,7 @@ impl TicketSystem for GitlabBackend {
                 .and_then(Value::as_str)
                 .unwrap_or("")
                 .to_string();
-            let url = value
-                .get("url")
-                .and_then(Value::as_str)
-                .map(str::to_string);
+            let url = value.get("url").and_then(Value::as_str).map(str::to_string);
             self.comment(id, &format!("Attachment `{filename}`: {markdown}"))?;
             attachments.push(Attachment {
                 filename,

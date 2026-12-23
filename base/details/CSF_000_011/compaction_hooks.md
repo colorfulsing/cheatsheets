@@ -18,7 +18,7 @@ SCTX (CSF_000_011) and asks the user to run `/compact` → the user runs it → 
 makes the assistant re-read the memories and LCTX → work continues. Auto-compaction stays on as the
 safety net; if it fires first, the archive keeps the full pre-compaction transcript.
 
-## Limits (from the Claude Code docs, checked 2026-11-01)
+## Limits (from the Claude Code docs)
 
 - A hook cannot make the model do anything or run `/compact`: hooks are commands; only
   `additionalContext` text reaches the model, and only the USER can run `/compact`.
@@ -31,8 +31,7 @@ safety net; if it fires first, the archive keeps the full pre-compaction transcr
   replies, `isSidechain`, are skipped).
 - Right after a compaction no reply exists yet, so the last usage in the transcript is the
   pre-compaction one: the reader stops at the `compact_boundary` entry and measures nothing until
-  the first new reply (without this, the first prompt after /compact got a false "81 %" warning —
-  observed 2026-11-01).
+  the first new reply.
 
 ## Install (per machine, once)
 
@@ -54,7 +53,7 @@ Requirements: `python3` (standard library only). Set `archive_dir` to the local 
    ```
    `limit_tokens` is the auto-compaction window used when neither the env `CONTEXT_WATCH_LIMIT` nor
    the user settings' `modelSettings.<model>.autoCompactWindow` / `autoCompactWindow` set one (the
-   window "tuned for the model" is not exposed; 1,000,000 matched Claude Opus 5.5 in 2026-11).
+   window "tuned for the model" is not exposed).
    Ensure the archive root exists (`mkdir -p` of the `MCSK_transcript_archive` directory); the script creates per-session subdirs.
 3. Merge into `~/.claude/settings.json` (user scope: every project) — READ the file first and merge,
    never replace existing keys or hook arrays:
@@ -80,8 +79,7 @@ Requirements: `python3` (standard library only). Set `archive_dir` to the local 
    The first prints the warning JSON only when the context is above the first level.
 5. Live check: after a tool call, `~/.claude/hooks/state/<session_id>.json` exists once a level was
    crossed, and the warning appears as hook context. A running session may pick up the new
-   settings after a short delay (observed: a few tool calls in the VS Code extension); if it never
-   does, open `/hooks` once or reload the editor.
+   settings after a short delay; if it never does, open `/hooks` once or reload the editor.
 
 Tuning: change `warn_pct` / `limit_tokens` in the conf; to compact earlier or later set
 `autoCompactWindow` (100k–1M; `/autocompact`); to disable the warning remove the PostToolUse /

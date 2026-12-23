@@ -1,6 +1,6 @@
 pub mod github;
-pub mod jira;
 pub mod gitlab;
+pub mod jira;
 #[cfg(test)]
 pub mod mock;
 

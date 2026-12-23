@@ -5,9 +5,8 @@ ACN is run ONLY when the user asks. Audits inside the development process (`CSF_
 ## Procedure
 1. **Range** (`CSF_300_002` rule 5): the one the user names; none named → one squashed diff from the first commit after the previous
    ACN (base = its parent) to HEAD. State it before launching; re-audits keep it; extra rounds / scope changes are asked first.
-2. **Cost:** state the token estimate first (an agent pass reads ≈ 170–200 k tokens for a small range, ≈ 0.3–0.6 M for a module
-   group; every file read is re-sent on later steps). Model: high-effort reviewer model unless the user picks another. Run
-   `SCTX` + `/compact` first when the context is long.
+2. **Cost:** state the token estimate first; every file read is re-sent on later steps. Model: high-effort reviewer model
+   unless the user picks another. Run `SCTX` + `/compact` first when the context is long.
 3. **Launch** ONE background agent with the template below, one module / directory group per pass (a whole codebase does not fit
    one agent). Fill `{ORDER}` with the project's modules/directories from foundational to top-level, and `{SKIP}` with generated /
    vendored / docs / build / scratch dirs (e.g. `target/`, `node_modules/`, `dist/`, `docs/`, `_results/`, `past_tales/`). Never

@@ -1,6 +1,6 @@
 # CSF_400_001 — tiny_ticket_cli: install, configuration, and usage
 
-Detail of memory **CSF_400_001** (`features/400_external_tickets/inner/400_external_tickets.md`).
+Detail of memory **CSF_400_001** (`docs/memories/inner/400_external_tickets.md`).
 Read when installing, configuring, or troubleshooting the external-ticket CLI.
 
 `ttc` is a thin REST client, not an SDK. It has no delete or arbitrary value-edit command; Jira
@@ -14,7 +14,7 @@ cargo install --path <cheatsheets>/tools/tiny_ticket_cli
 # binary: ttc
 ```
 
-The crate uses `reqwest` with rustls; no OpenSSL headers are needed.
+Install requires no OpenSSL headers (`reqwest` uses rustls).
 
 ## 2. Global token configuration
 
@@ -84,7 +84,7 @@ Classic API tokens (no scopes) use `https://your-site.atlassian.net` for both `b
 `browse_base_url`.
 
 Scoped-token scopes for the commands below: `read:jira-work`, `write:jira-work`,
-`read:jira-user` (current scopes). If the tenant exposes granular beta scopes, use the union in §8.
+`read:jira-user`. If the tenant exposes granular scopes, use the union in §8.
 
 | Command | Jira scope |
 |---|---|
@@ -171,6 +171,8 @@ ttc id RAW_ID
 
 Global flags: `--json`, `--dry-run`, `--project-root PATH`.
 
+Use `ttc --help` and `ttc <command> --help` for exact flags; `ttc capabilities` reports backend support.
+
 Examples:
 
 ```sh
@@ -214,8 +216,10 @@ ttc id ED-42          # -> ED0042 / ED-42 / 42
 
 ### Description formatting (Jira v3)
 
-- The tool converts a minimal Markdown subset to ADF: `#`/`##` headings, `- ` bullets, fenced code
-  blocks, and paragraphs. Inline formatting (bold, links, tables) is flattened.
+- Markdown -> ADF conversion supports headings (levels 1-3), grouped bullet/ordered lists, fenced
+  code blocks, paragraphs, and inline `code`, **bold**, *italic* / _italic_, and `[links](url)`.
+  Tables and nested lists are not converted (tables stay plain text; nested lists flatten to
+  same-level bullets).
 - Use `"api_version": 2` for plain-string/wiki-markup descriptions, or keep descriptions simple.
 
 ## 5. Capability matrix
@@ -228,8 +232,11 @@ ttc id ED-42          # -> ED0042 / ED-42 / 42
 | comment | native | native | native |
 | promote to EPIC | conditional (issue type scheme/workflow may refuse) | emulated (`epic` label) | plan-gated (group-level Epics, paid plan) |
 | create sub-ticket | native (`parent` + `Sub-task`) | emulated (task-list line in parent body) | emulated (linked issue + note) |
+| edit description (`update_description`) | native (markdown -> ADF) | unsupported | unsupported |
+| transition | native (`--list` / `--to`) | unsupported | unsupported |
 
-`ttc capabilities` reports the actual values. Unsupported operations exit with code `3`.
+`ttc capabilities` reports the actual values (including `update_description` and `transition`).
+Unsupported operations exit with code `3`.
 
 ## 6. ID normalization
 
@@ -243,13 +250,14 @@ Never invent an ID: read the created key or ask the user.
   group/world-readable.
 - Tokens are never printed; HTTP error bodies are truncated and the token is redacted.
 - Use a dedicated Jira service account with only Browse Projects, Create Issues, Create
-  Attachments, Add Comments, and (only for `promote`) Edit Issues.
+  Attachments, Add Comments, Edit Issues (for `edit` and `promote`), and Transition Issues (for
+  `transition`).
 - The tool has no delete or arbitrary value-edit command by design; `edit` (description) and
   `transition` (workflow status) are supported on Jira and return unsupported on GitHub/GitLab.
 - Scoped tokens: `read:jira-work`, `write:jira-work`, `read:jira-user`. Do not grant
   `manage:jira-project`, `manage:jira-configuration`, delete scopes, or admin scopes.
 
-## 8. Granular Jira scopes (beta, if offered)
+## 8. Granular Jira scopes (if offered)
 
 - Issues: `read:issue:jira`, `write:issue:jira`
 - Attachments: `read:attachment:jira`, `write:attachment:jira`
@@ -278,17 +286,7 @@ Granular scopes let you omit the broad `write:jira-work` (which also permits del
   in a comment instead.
 - **GitLab promote fails** → expected; GitLab Epics are group-level and plan-gated.
 
-## 10. Development
-
-```sh
-cargo test
-cargo clippy --all-targets -- -D warnings
-```
-
-The 16 tests cover ID normalization, config parsing, the Jira ADF converter, path encoding, and the
-mock backend. They do not call live services.
-
-## 11. References
+## 10. References
 
 - Tool README: `<cheatsheets>/tools/tiny_ticket_cli/README.md`
 - Jira scopes: `https://developer.atlassian.com/cloud/jira/platform/scopes-for-oauth-2-3LO-and-forge-apps/`

@@ -1,7 +1,6 @@
 # Mermaid Diagram Syntax Guide
 
-> **Memory Reference:** CSF_000_001  
-> **Last Updated:** 2026-03-16
+> **Memory Reference:** CSF_000_001
 
 This document provides detailed examples and explanations for Mermaid diagram syntax rules in flow documentation.
 

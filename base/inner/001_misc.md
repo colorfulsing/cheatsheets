@@ -7,7 +7,7 @@
 **Tags:** policy, code_quality, legacy, approval_required, error_handling, reuse, dependencies
 
 ```
-No legacy (alpha): no deprecated code or compatibility wrappers; one clean implementation. Updating legacy to new patterns needs
+No legacy: no deprecated code or compatibility wrappers; one clean implementation. Updating legacy to new patterns needs
 no approval; DELETING legacy code requires user approval first.
 
 Errors: never silently drop a fallible call's error. Handle via (a) logging (background/cleanup, no caller), (b) returning to a
@@ -28,7 +28,7 @@ report and track deferred updates.
 
 **Title:** Commit hygiene — explicit paths, never user files, gated on clean suites
 
-**Tags:** git, commit, pathspec, untracked, push, tests, linter, policy
+**Tags:** git, commit, commit_messages, pathspec, untracked, push, tests, linter, policy
 
 ```
 1. Commit only with explicit paths (`git add -- <paths>` && `git commit -- <paths>` or `-o`); never plain `git commit`.
@@ -38,6 +38,7 @@ report and track deferred updates.
    both are clean; re-run after any edit. Gate inside command (`if [ failures = 0 ] && [ warnings = 0 ]; then git commit …; fi`)
    or commit after reading.
 5. Never `git add -f` intentionally ignored paths. State what was verified and what was not.
+6. Commit messages: short, brief and as compact as possible while retaining all important details.
 ```
 
 ---

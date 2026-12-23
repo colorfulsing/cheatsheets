@@ -36,6 +36,8 @@ impl TicketSystem for MockBackend {
             comment: Capability::Native,
             promote_to_epic: Capability::Native,
             create_subticket: Capability::Native,
+            update_description: Capability::Native,
+            transition: Capability::Native,
         }
     }
 
@@ -62,11 +64,7 @@ impl TicketSystem for MockBackend {
         Ok(CreatedTicket::new(&id, number.to_string(), None))
     }
 
-    fn create_subticket(
-        &self,
-        _parent: &TicketId,
-        ticket: &NewTicket,
-    ) -> Result<CreatedTicket> {
+    fn create_subticket(&self, _parent: &TicketId, ticket: &NewTicket) -> Result<CreatedTicket> {
         self.create(ticket)
     }
 

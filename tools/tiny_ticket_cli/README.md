@@ -9,10 +9,12 @@ needed to run a ticket-driven workflow:
 - create a sub-ticket when the backend supports it (or emulate it)
 - promote an existing ticket to an EPIC when the backend supports it (or emulate it)
 - add a comment
+- update a description (Jira markdown -> ADF) and list/apply workflow transitions (Jira)
 - verify credentials and show backend capabilities
 
-It is a **thin REST client**, not an SDK. It has no delete, transition, or arbitrary-edit
-commands.
+It is a **thin REST client**, not an SDK. It has no delete or arbitrary value-edit command;
+`edit` (description) and `transition` (workflow status) are supported on Jira and return
+unsupported on GitHub/GitLab.
 
 ## Install
 
@@ -160,6 +162,9 @@ ttc subtask --parent ID --title TITLE [--description TEXT] [--description-file F
 ttc attach ID FILE...
 ttc comment ID [--body TEXT] [--body-file FILE]   # stdin if neither
 ttc promote ID [--to epic]
+ttc edit ID [--description TEXT] [--description-file FILE]
+ttc transition ID --list
+ttc transition ID --to STATUS
 ttc id RAW_ID
 ```
 
@@ -175,6 +180,9 @@ ttc subtask --parent ED-27 --title "Retry endpoint tests" --description-file tes
 ttc attach ED-27 ./report.md
 ttc comment ED-27 --body-file review.md
 ttc promote ED-27
+ttc edit ED-27 --description-file design.md      # markdown -> ADF
+ttc transition ED-27 --list                      # available transitions
+ttc transition ED-27 --to 'In Progress'
 ttc id ED-42          # -> ED0042 / ED-42 / 42
 ```
 
@@ -188,9 +196,19 @@ ttc id ED-42          # -> ED0042 / ED-42 / 42
 | comment | native | native | native |
 | promote to EPIC | conditional (issue type scheme/workflow may refuse) | emulated (`epic` label) | plan-gated (group-level Epics, paid plan) |
 | create sub-ticket | native (`parent` + `Sub-task`) | emulated (task-list line in parent body) | emulated (linked issue + note) |
+| edit description (`update_description`) | native (markdown -> ADF) | **unsupported** | **unsupported** |
+| transition | native (`--list` / `--to`) | **unsupported** | **unsupported** |
 
-`ttc capabilities` reports the actual values for the active backend. Unsupported operations exit
-with code `3`.
+`ttc capabilities` reports the actual values for the active backend (including
+`update_description` and `transition`). Unsupported operations exit with code `3`.
+
+### Description formatting (Jira v3)
+
+- Markdown -> ADF conversion supports headings (levels 1-3), grouped bullet/ordered lists, fenced
+  code blocks, paragraphs, and inline `code`, **bold**, *italic* / _italic_, and `[links](url)`.
+  Tables and nested lists are not converted (tables stay plain text; nested lists flatten to
+  same-level bullets).
+- Use `"api_version": 2` for plain-string/wiki-markup descriptions, or keep descriptions simple.
 
 ## ID normalization
 
@@ -204,15 +222,18 @@ are rejected because the local format is fixed-width.
   warns if it is group/world-readable.
 - Tokens are never printed; HTTP error bodies are truncated and the token is redacted if it
   appears.
-- Use a dedicated Jira service account with only Browse Projects, Create Issues, and Create
-  Attachments for machine use.
-- The tool has no delete, transition, or arbitrary-edit command by design.
+- Use a dedicated Jira service account with only Browse Projects, Create Issues, Create
+  Attachments, Add Comments, Edit Issues (for `edit` and `promote`), and Transition Issues (for
+  `transition`).
+- The tool has no delete or arbitrary value-edit command by design; `edit` (description) and
+  `transition` (workflow status) are supported on Jira and return unsupported on GitHub/GitLab.
 
 ## Tests
 
 ```sh
 cargo test
+cargo clippy --all-targets -- -D warnings
 ```
 
 The test suite covers ID normalization, config parsing, the Jira ADF converter, path encoding,
-and the mock backend. It does not call live services.
+transition argument validation, and the mock backend. It does not call live services.

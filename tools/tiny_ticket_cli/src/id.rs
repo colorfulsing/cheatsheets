@@ -50,7 +50,9 @@ impl TicketId {
 
         let digits = digits.trim();
         if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit()) {
-            return Err(Error::InvalidId(format!("{raw:?} has a non-numeric number")));
+            return Err(Error::InvalidId(format!(
+                "{raw:?} has a non-numeric number"
+            )));
         }
 
         let number: u32 = digits

@@ -265,8 +265,19 @@ fn run_inner() -> Result<()> {
                 println!("{:<18} {:?}", "list", capabilities.list);
                 println!("{:<18} {:?}", "attach", capabilities.attach);
                 println!("{:<18} {:?}", "comment", capabilities.comment);
-                println!("{:<18} {:?}", "promote_to_epic", capabilities.promote_to_epic);
-                println!("{:<18} {:?}", "create_subticket", capabilities.create_subticket);
+                println!(
+                    "{:<18} {:?}",
+                    "promote_to_epic", capabilities.promote_to_epic
+                );
+                println!(
+                    "{:<18} {:?}",
+                    "create_subticket", capabilities.create_subticket
+                );
+                println!(
+                    "{:<18} {:?}",
+                    "update_description", capabilities.update_description
+                );
+                println!("{:<18} {:?}", "transition", capabilities.transition);
             }
             Ok(())
         }
@@ -435,35 +446,33 @@ fn run_inner() -> Result<()> {
         }
         Command::Transition(args) => {
             let id = TicketId::parse(&args.id, &prefix)?;
-            if cli.dry_run {
-                if args.list {
-                    println!("would list transitions of {id}");
-                } else {
-                    println!("would transition {id} to {:?}", args.to);
+            let to = transition_target(args)?;
+            if let Some(to) = to {
+                if cli.dry_run {
+                    println!("would transition {id} to {to:?}");
+                    return Ok(());
                 }
-                return Ok(());
-            }
-            if args.list {
-                let transitions = backend.list_transitions(&id)?;
+                let applied = backend.transition(&id, &to)?;
                 if cli.json {
-                    print_json(&transitions)?;
-                } else if transitions.is_empty() {
-                    println!("no transitions available");
+                    print_json(&serde_json::json!({"id": id.canonical(), "status": applied}))?;
                 } else {
-                    for name in &transitions {
-                        println!("{name}");
-                    }
+                    println!("{id} -> {applied}");
                 }
                 return Ok(());
             }
-            let to = args.to.clone().ok_or_else(|| {
-                Error::InvalidArgument("--to is required unless --list is given".into())
-            })?;
-            let applied = backend.transition(&id, &to)?;
+            if cli.dry_run {
+                println!("would list transitions of {id}");
+                return Ok(());
+            }
+            let transitions = backend.list_transitions(&id)?;
             if cli.json {
-                print_json(&serde_json::json!({"id": id.canonical(), "status": applied}))?;
+                print_json(&transitions)?;
+            } else if transitions.is_empty() {
+                println!("no transitions available");
             } else {
-                println!("{id} -> {applied}");
+                for name in &transitions {
+                    println!("{name}");
+                }
             }
             Ok(())
         }
@@ -478,6 +487,22 @@ fn run_inner() -> Result<()> {
         }
         Command::Config(_) | Command::Project(_) => unreachable!(),
     }
+}
+
+fn transition_target(args: &TransitionArgs) -> Result<Option<String>> {
+    if args.list && args.to.is_some() {
+        return Err(Error::InvalidArgument(
+            "use either --list or --to, not both".into(),
+        ));
+    }
+    if args.list {
+        return Ok(None);
+    }
+    let to = args
+        .to
+        .clone()
+        .ok_or_else(|| Error::InvalidArgument("--to is required unless --list is given".into()))?;
+    Ok(Some(to))
 }
 
 fn handle_config(command: &ConfigCommand) -> Result<()> {
@@ -519,23 +544,17 @@ fn handle_config(command: &ConfigCommand) -> Result<()> {
             );
             report_section(
                 "github",
-                global.github.as_ref().map(|github| {
-                    (
-                        !github.api_url.is_empty(),
-                        None,
-                        !github.token.is_empty(),
-                    )
-                }),
+                global
+                    .github
+                    .as_ref()
+                    .map(|github| (!github.api_url.is_empty(), None, !github.token.is_empty())),
             );
             report_section(
                 "gitlab",
-                global.gitlab.as_ref().map(|gitlab| {
-                    (
-                        !gitlab.base_url.is_empty(),
-                        None,
-                        !gitlab.token.is_empty(),
-                    )
-                }),
+                global
+                    .gitlab
+                    .as_ref()
+                    .map(|gitlab| (!gitlab.base_url.is_empty(), None, !gitlab.token.is_empty())),
             );
             Ok(())
         }
@@ -573,8 +592,7 @@ fn handle_project(command: &ProjectCommand) -> Result<()> {
                     path.display()
                 )));
             }
-            let template =
-                config::project_config_template(args.system.as_str(), &args.prefix)?;
+            let template = config::project_config_template(args.system.as_str(), &args.prefix)?;
             fs::write(&path, template).map_err(|source| Error::Io {
                 path: path.clone(),
                 source,
@@ -641,5 +659,43 @@ fn print_created(created: &crate::ticket::CreatedTicket, json: bool) -> Result<(
             println!("{url}");
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(list: bool, to: Option<&str>) -> TransitionArgs {
+        TransitionArgs {
+            id: "ED-42".into(),
+            to: to.map(str::to_string),
+            list,
+        }
+    }
+
+    #[test]
+    fn transition_target_requires_to_or_list() {
+        assert!(matches!(
+            transition_target(&args(false, None)),
+            Err(Error::InvalidArgument(_))
+        ));
+    }
+
+    #[test]
+    fn transition_target_rejects_list_with_to() {
+        assert!(matches!(
+            transition_target(&args(true, Some("Done"))),
+            Err(Error::InvalidArgument(_))
+        ));
+    }
+
+    #[test]
+    fn transition_target_accepts_list_and_to() {
+        assert!(matches!(transition_target(&args(true, None)), Ok(None)));
+        assert!(matches!(
+            transition_target(&args(false, Some("Done"))),
+            Ok(Some(to)) if to == "Done"
+        ));
     }
 }

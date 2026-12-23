@@ -1,9 +1,9 @@
 use std::path::PathBuf;
 use std::time::Duration;
 
-use reqwest::blocking::{multipart, Client, RequestBuilder};
+use reqwest::blocking::{Client, RequestBuilder, multipart};
 use reqwest::header::ACCEPT;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 
 use crate::config::{IssueTypes, JiraAuth, JiraGlobalConfig};
 use crate::error::{Error, Result};
@@ -12,7 +12,7 @@ use crate::ticket::{
     Attachment, Capabilities, Capability, CreatedTicket, NewTicket, Ticket, TicketKind,
 };
 
-use super::{redact, truncate, ListOptions, TicketSystem};
+use super::{ListOptions, TicketSystem, redact, truncate};
 
 #[derive(Clone)]
 pub struct JiraBackend {
@@ -96,12 +96,14 @@ impl JiraBackend {
         match kind {
             TicketKind::Epic => self.issue_types.epic.as_str(),
             TicketKind::Subtask => self.issue_types.subtask.as_str(),
-            TicketKind::Story => {
-                nonempty_or(self.issue_types.story.as_str(), self.issue_types.default.as_str())
-            }
-            TicketKind::Bug => {
-                nonempty_or(self.issue_types.bug.as_str(), self.issue_types.default.as_str())
-            }
+            TicketKind::Story => nonempty_or(
+                self.issue_types.story.as_str(),
+                self.issue_types.default.as_str(),
+            ),
+            TicketKind::Bug => nonempty_or(
+                self.issue_types.bug.as_str(),
+                self.issue_types.default.as_str(),
+            ),
             TicketKind::Task => self.issue_types.default.as_str(),
         }
     }
@@ -110,7 +112,7 @@ impl JiraBackend {
         if self.api_version == 2 {
             Value::String(text.to_string())
         } else {
-            markdown_to_adf_v2(text)
+            markdown_to_adf(text)
         }
     }
 
@@ -141,8 +143,7 @@ impl JiraBackend {
         let body = response.text().unwrap_or_default();
         let body = truncate(&redact(&body, &self.api_token), 2000);
         let mut message = format!("Jira {context} failed with {status}: {body}");
-        if status == reqwest::StatusCode::UNAUTHORIZED && self.base_url.contains(".atlassian.net")
-        {
+        if status == reqwest::StatusCode::UNAUTHORIZED && self.base_url.contains(".atlassian.net") {
             message.push_str(" (if this is a scoped API token, set base_url to https://api.atlassian.com/ex/jira/<cloudId> and browse_base_url to the site URL)");
         }
         Error::Backend(message)
@@ -176,11 +177,7 @@ impl JiraBackend {
         })
     }
 
-    fn create_inner(
-        &self,
-        ticket: &NewTicket,
-        parent: Option<&TicketId>,
-    ) -> Result<CreatedTicket> {
+    fn create_inner(&self, ticket: &NewTicket, parent: Option<&TicketId>) -> Result<CreatedTicket> {
         let issue_type: &str = match parent {
             Some(_) => self.issue_types.subtask.as_str(),
             None => self.issue_type_for(ticket.kind),
@@ -255,6 +252,8 @@ impl TicketSystem for JiraBackend {
             } else {
                 Capability::Native
             },
+            update_description: Capability::Native,
+            transition: Capability::Native,
         }
     }
 
@@ -281,11 +280,7 @@ impl TicketSystem for JiraBackend {
         self.create_inner(ticket, None)
     }
 
-    fn create_subticket(
-        &self,
-        parent: &TicketId,
-        ticket: &NewTicket,
-    ) -> Result<CreatedTicket> {
+    fn create_subticket(&self, parent: &TicketId, ticket: &NewTicket) -> Result<CreatedTicket> {
         self.create_inner(ticket, Some(parent))
     }
 
@@ -386,7 +381,7 @@ impl TicketSystem for JiraBackend {
 
     fn comment(&self, id: &TicketId, body: &str) -> Result<()> {
         let payload = if self.api_version == 3 {
-            json!({ "body": markdown_to_adf_v2(body) })
+            json!({ "body": markdown_to_adf(body) })
         } else {
             json!({ "body": body })
         };
@@ -526,107 +521,6 @@ impl TicketSystem for JiraBackend {
     }
 }
 
-#[allow(dead_code)]
-fn markdown_to_adf(text: &str) -> Value {
-    fn flush_paragraph(content: &mut Vec<Value>, paragraph: &mut Vec<String>) {
-        if paragraph.is_empty() {
-            return;
-        }
-        let text = paragraph.join("\n");
-        paragraph.clear();
-        if text.trim().is_empty() {
-            return;
-        }
-        content.push(json!({
-            "type": "paragraph",
-            "content": [{ "type": "text", "text": text }]
-        }));
-    }
-
-    let mut content = Vec::new();
-    let mut paragraph: Vec<String> = Vec::new();
-    let mut in_code = false;
-    let mut code_lang: Option<String> = None;
-    let mut code_lines: Vec<String> = Vec::new();
-
-    for line in text.lines() {
-        if let Some(rest) = line.strip_prefix("```") {
-            if in_code {
-                content.push(json!({
-                    "type": "codeBlock",
-                    "attrs": { "language": code_lang.clone().unwrap_or_else(|| "text".into()) },
-                    "content": [{ "type": "text", "text": code_lines.join("\n") }]
-                }));
-                code_lines.clear();
-                code_lang = None;
-                in_code = false;
-            } else {
-                flush_paragraph(&mut content, &mut paragraph);
-                in_code = true;
-                let language = rest.trim();
-                code_lang = if language.is_empty() {
-                    None
-                } else {
-                    Some(language.to_string())
-                };
-            }
-            continue;
-        }
-
-        if in_code {
-            code_lines.push(line.to_string());
-            continue;
-        }
-
-        if let Some(rest) = line.strip_prefix("# ") {
-            flush_paragraph(&mut content, &mut paragraph);
-            content.push(json!({
-                "type": "heading",
-                "attrs": { "level": 1 },
-                "content": [{ "type": "text", "text": rest.trim() }]
-            }));
-        } else if let Some(rest) = line.strip_prefix("## ") {
-            flush_paragraph(&mut content, &mut paragraph);
-            content.push(json!({
-                "type": "heading",
-                "attrs": { "level": 2 },
-                "content": [{ "type": "text", "text": rest.trim() }]
-            }));
-        } else if let Some(rest) = line.strip_prefix("- ") {
-            flush_paragraph(&mut content, &mut paragraph);
-            content.push(json!({
-                "type": "bulletList",
-                "content": [{
-                    "type": "listItem",
-                    "content": [{
-                        "type": "paragraph",
-                        "content": [{ "type": "text", "text": rest.trim() }]
-                    }]
-                }]
-            }));
-        } else if line.trim().is_empty() {
-            flush_paragraph(&mut content, &mut paragraph);
-        } else {
-            paragraph.push(line.to_string());
-        }
-    }
-
-    if in_code {
-        content.push(json!({
-            "type": "codeBlock",
-            "attrs": { "language": code_lang.unwrap_or_else(|| "text".into()) },
-            "content": [{ "type": "text", "text": code_lines.join("\n") }]
-        }));
-    }
-    flush_paragraph(&mut content, &mut paragraph);
-
-    if content.is_empty() {
-        content.push(json!({ "type": "paragraph", "content": [] }));
-    }
-
-    json!({ "type": "doc", "version": 1, "content": content })
-}
-
 fn push_plain(out: &mut Vec<Value>, buf: &mut String) {
     if buf.is_empty() {
         return;
@@ -668,45 +562,46 @@ fn inline_to_adf(text: &str) -> Vec<Value> {
     let mut buf = String::new();
     let mut i = 0usize;
     while i < n {
-        if chars[i] == '`' {
-            if let Some(end) = find_char(&chars, i + 1, '`') {
-                push_plain(&mut out, &mut buf);
-                let code: String = chars[i + 1..end].iter().copied().collect();
-                out.push(json!({ "type": "text", "text": code, "marks": [{ "type": "code" }] }));
-                i = end + 1;
-                continue;
-            }
+        if chars[i] == '`'
+            && let Some(end) = find_char(&chars, i + 1, '`')
+        {
+            push_plain(&mut out, &mut buf);
+            let code: String = chars[i + 1..end].iter().copied().collect();
+            out.push(json!({ "type": "text", "text": code, "marks": [{ "type": "code" }] }));
+            i = end + 1;
+            continue;
         }
-        if chars[i] == '*' && i + 1 < n && chars[i + 1] == '*' {
-            if let Some(end) = find_pair(&chars, i + 2, '*', '*') {
-                push_plain(&mut out, &mut buf);
-                let strong: String = chars[i + 2..end].iter().copied().collect();
-                out.push(json!({ "type": "text", "text": strong, "marks": [{ "type": "strong" }] }));
-                i = end + 2;
-                continue;
-            }
+        if chars[i] == '*'
+            && i + 1 < n
+            && chars[i + 1] == '*'
+            && let Some(end) = find_pair(&chars, i + 2, '*', '*')
+        {
+            push_plain(&mut out, &mut buf);
+            let strong: String = chars[i + 2..end].iter().copied().collect();
+            out.push(json!({ "type": "text", "text": strong, "marks": [{ "type": "strong" }] }));
+            i = end + 2;
+            continue;
         }
-        if chars[i] == '[' {
-            if let Some((label_end, url_start, url_end)) = find_link(&chars, i) {
-                push_plain(&mut out, &mut buf);
-                let label: String = chars[i + 1..label_end].iter().copied().collect();
-                let href: String = chars[url_start..url_end].iter().copied().collect();
-                out.push(json!({ "type": "text", "text": label, "marks": [{ "type": "link", "attrs": { "href": href } }] }));
-                i = url_end + 1;
-                continue;
-            }
+        if chars[i] == '['
+            && let Some((label_end, url_start, url_end)) = find_link(&chars, i)
+        {
+            push_plain(&mut out, &mut buf);
+            let label: String = chars[i + 1..label_end].iter().copied().collect();
+            let href: String = chars[url_start..url_end].iter().copied().collect();
+            out.push(json!({ "type": "text", "text": label, "marks": [{ "type": "link", "attrs": { "href": href } }] }));
+            i = url_end + 1;
+            continue;
         }
-        if chars[i] == '*' || chars[i] == '_' {
-            let marker = chars[i];
-            if let Some(end) = find_char(&chars, i + 1, marker) {
-                if end > i + 1 {
-                    push_plain(&mut out, &mut buf);
-                    let em: String = chars[i + 1..end].iter().copied().collect();
-                    out.push(json!({ "type": "text", "text": em, "marks": [{ "type": "em" }] }));
-                    i = end + 1;
-                    continue;
-                }
-            }
+        let marker = chars[i];
+        if (marker == '*' || marker == '_')
+            && let Some(end) = find_char(&chars, i + 1, marker)
+            && end > i + 1
+        {
+            push_plain(&mut out, &mut buf);
+            let em: String = chars[i + 1..end].iter().copied().collect();
+            out.push(json!({ "type": "text", "text": em, "marks": [{ "type": "em" }] }));
+            i = end + 1;
+            continue;
         }
         buf.push(chars[i]);
         i += 1;
@@ -719,7 +614,7 @@ fn inline_to_adf(text: &str) -> Vec<Value> {
 }
 
 /// Markdown -> ADF with headings (1-3), fenced code, grouped bullet/ordered lists, and inline marks.
-fn markdown_to_adf_v2(text: &str) -> Value {
+fn markdown_to_adf(text: &str) -> Value {
     fn flush_para(content: &mut Vec<Value>, paragraph: &mut Vec<String>) {
         if paragraph.is_empty() {
             return;
@@ -790,10 +685,8 @@ fn markdown_to_adf_v2(text: &str) -> Value {
             Some((3usize, r))
         } else if let Some(r) = trimmed.strip_prefix("## ") {
             Some((2usize, r))
-        } else if let Some(r) = trimmed.strip_prefix("# ") {
-            Some((1usize, r))
         } else {
-            None
+            trimmed.strip_prefix("# ").map(|r| (1usize, r))
         };
         if let Some((level, r)) = heading {
             flush_para(&mut content, &mut paragraph);
@@ -878,28 +771,32 @@ mod tests {
     use super::*;
 
     #[test]
-    fn adf_contains_heading_and_paragraph() {
-        let doc = markdown_to_adf("# Title\n\nBody text");
+    fn markdown_to_adf_handles_headings_lists_code_and_inline_marks() {
+        let doc = markdown_to_adf(
+            "# Title\n\n## Sub\n\n### Deep\n\n- a `x`\n- b **y** and *z*\n\n1. one\n2. [link](https://example.test)\n\n```rust\nlet x = 1;\n```\n\nBody text",
+        );
         assert_eq!(doc["type"], "doc");
         let content = doc["content"].as_array().unwrap();
         assert_eq!(content[0]["type"], "heading");
-        assert_eq!(content[1]["type"], "paragraph");
-    }
-
-    #[test]
-    fn adf_v2_handles_inline_and_lists() {
-        let doc = markdown_to_adf_v2("- a `x`\n- b **y**\n\n1. one\n2. two");
+        assert_eq!(content[0]["attrs"]["level"], 1);
+        assert_eq!(content[1]["type"], "heading");
+        assert_eq!(content[1]["attrs"]["level"], 2);
+        assert_eq!(content[2]["type"], "heading");
+        assert_eq!(content[2]["attrs"]["level"], 3);
         let text = doc.to_string();
         assert!(text.contains("bulletList"));
         assert!(text.contains("orderedList"));
+        assert!(text.contains("codeBlock"));
         assert!(text.contains("\"code\""));
         assert!(text.contains("\"strong\""));
-    }
-
-    #[test]
-    fn adf_contains_code_block() {
-        let doc = markdown_to_adf("```rust\nlet x = 1;\n```");
-        assert_eq!(doc["content"][0]["type"], "codeBlock");
+        assert!(text.contains("\"em\""));
+        assert!(text.contains("\"link\""));
+        assert!(text.contains("https://example.test"));
+        let paragraph = content
+            .iter()
+            .find(|node| node["type"] == "paragraph")
+            .unwrap();
+        assert_eq!(paragraph["content"][0]["text"], "Body text");
     }
 
     #[test]
@@ -932,5 +829,8 @@ mod tests {
         assert_eq!(backend.issue_type_for(TicketKind::Bug), "Bug");
         assert_eq!(backend.issue_type_for(TicketKind::Epic), "Epic");
         assert_eq!(backend.issue_type_for(TicketKind::Subtask), "Sub-task");
+        let caps = backend.capabilities();
+        assert_eq!(caps.update_description, Capability::Native);
+        assert_eq!(caps.transition, Capability::Native);
     }
 }
