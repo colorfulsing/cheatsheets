@@ -98,17 +98,17 @@ rules/approvals, task + exact next action, open decisions, undocumented findings
 8. Remove finished temp worktrees/build dirs; list kept ones and why.
 9. Feature/project SCTX/LCTX additions live in their own memory files; all apply together.
 10. Write closing hand-off message VERBATIM into resume, then send it (no recommendation during open discussion, CSF_001_007).
-11. Write agreed task-order changes to the tracker's `ORDER` line (if a tracker is used) before resume; resume `NEXT` repeats it
-    verbatim.
+11. Write agreed task-order changes to `052_plan.md`'s first memory before resume; resume `NEXT` repeats it verbatim.
 12. "Learned this session": index of (a) traps causing/risking wrong results or lost time, (b) hunches + how to check — each also
     stored in its durable home; record negative results as measured outcomes (CSF_001_007).
 
-LCTX: IKC check → main AIP → resume → read list; verify `git status`, cited paths, and jobs; compare `NEXT` vs tracker `ORDER`
-(if used; tracker wins, report mismatch); re-verify hand-off message against reloaded state (what changed + revised
+LCTX: IKC check → main AIP → resume → read list; verify `git status`, cited paths, and jobs; compare `NEXT` vs `052_plan.md`
+(if present; plan wins, report mismatch); re-verify hand-off message against reloaded state (what changed + revised
 recommendation, none while a discussion is open); report task, order, open decisions, traps + hunches, next action; then PWAC.
 
 Compaction hooks: `~/.claude/hooks/context_watch.py` (user-level) warns once per level (70/80% normal, 85% high, 90/95% critical),
 instructs read-only `MEMORIES.md` reload + LCTX post-compact, and archives transcripts/summaries to `archive_dir` in
-`~/.claude/hooks/context_watch.conf`. On warning: finish current step completely (CSF_001_007), SCTX, ask user for `/compact`.
+`~/.claude/hooks/context_watch.conf` (the `MCSK_transcript_archive` key; provider-agnostic layout
+`{MCSK_transcript_archive}/{SESSION}/`). On warning: finish current step completely (CSF_001_007), SCTX, ask user for `/compact`.
 Guide: `./docs/memories/details/CSF_000_011/compaction_hooks.md` (read only to set up/change/debug hooks).
 ```

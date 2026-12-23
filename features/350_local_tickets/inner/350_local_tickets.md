@@ -13,8 +13,9 @@ Registry: `docs/tickets/index.jsonl` — one compact JSON object/line, ordered b
   {"id":"<PREFIX><NNNN>","type":"<4CH>","status":"<4CH>","prio":"<2CH>","updated":"YYYY-MM-DD","area":"<str>","title":"<str>","depends":["..."],"artifacts":["..."]}
 
 Fixed-width ASCII fields (NEVER change byte width — enables in-place byte-span updates without shifting later lines):
-- `id`: `<PREFIX><NNNN>` — fixed `<PREFIX>` declared in `900_project.md`, NO hyphen, 4-digit zero-padded (max `9999`, e.g.
-  `ED0001`; normalize `ED-1` → `ED0001`), never reused/renumbered; matches AIP `<TICKET_ID>.md` (CSF_000_000).
+- `id`: `<PREFIX><NNNN>` — fixed `<PREFIX>` declared in `900_project.md` (if undeclared, ask the user), NO hyphen, 4-digit
+  zero-padded (max `9999`, e.g. `ED0001`; normalize `ED-1` → `ED0001`), never reused/renumbered; matches AIP `<TICKET_ID>.md`
+  (CSF_000_000).
 - `type` (4B): `"FEAT"` (feature) | `"BUGF"` (bugfix) | `"RSRH"` (research/spike) | `"CHOR"` (chore/refactor).
 - `status` (4B): `"PLAN"` | `"PROG"` | `"BLCK"` | `"DONE"` | `"CNCL"` (keep cancelled lines, never delete).
 - `prio` (2B): `"P0"` | `"P1"` | `"P2"` | `"P3"`.

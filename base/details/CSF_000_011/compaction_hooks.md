@@ -1,7 +1,8 @@
 # Compaction hooks — automatic SCTX warning, LCTX after compaction, transcript archive
 
 > Detail of memory **CSF_000_011** (`docs/memories/inner/000_cheatsheets.md`). Read only when asked to
-> set up, change or debug these hooks. Project-agnostic: one user-level install serves every project.
+> set up, change or debug these hooks. Project-agnostic: one user-level install serves every project;
+> provider-agnostic archive layout (one session/chat subdirectory per session).
 
 ## What it does
 
@@ -9,8 +10,8 @@
 |---|---|---|
 | After every tool call and every user prompt | `PostToolUse`, `UserPromptSubmit` | Measures the session's context (the last main-chain reply's usage in the transcript: `input_tokens + cache_creation_input_tokens + cache_read_input_tokens`). When it crosses a warning level (70, 80, 85, 90, 95 % of the auto-compaction window; severity per level in the config: 70 / 80 normal, 85 high, 90 / 95 critical) it injects ONCE per level a text by severity — normal: "at the next safe checkpoint (the in-flight improvement fully applied) SCTX, then ask for /compact"; high: "finish the improvement in flight completely, then SCTX and ask for /compact, start nothing else"; critical: "stop now, finish only the edit in progress, SCTX immediately, ask for /compact". Re-arms when the context drops below the first level (after a compaction). |
 | Right after any compaction | `SessionStart` with matcher `compact` | Injects: "re-read `docs/memories/MEMORIES.md` in full (read only), then LCTX, then continue where you left off" (a generic text when the file does not exist). |
-| Right before any compaction (manual or auto) | `PreCompact` | Copies the transcript JSONL to the configured `archive_dir` as `<timestamp>-<trigger>-<session>.jsonl`. Never blocks. |
-| Right after any compaction | `PostCompact` | Writes the generated summary to `archive_dir` as `<timestamp>-<session>.summary.md`. |
+| Right before any compaction (manual or auto) | `PreCompact` | Copies the transcript JSONL to `<archive_dir>/<session>/` (`archive_dir` = local `MCSK_transcript_archive` value) as `<timestamp>-<trigger>-<session>.jsonl`. Never blocks. |
+| Right after any compaction | `PostCompact` | Writes the generated summary to `<archive_dir>/<session>/` as `<timestamp>-<session>.summary.md`. |
 
 The workflow it enables: the warning arrives → the assistant finishes the current step, performs
 SCTX (CSF_000_011) and asks the user to run `/compact` → the user runs it → the SessionStart hook
@@ -35,7 +36,9 @@ safety net; if it fires first, the archive keeps the full pre-compaction transcr
 
 ## Install (per machine, once)
 
-Requirements: `python3` (standard library only). Choose a local directory on disk for `archive_dir`.
+Requirements: `python3` (standard library only). Set `archive_dir` to the local `MCSK_transcript_archive` key's value
+(provider-agnostic: Claude, DeepSeek, Roo Code, Zoo Code, … all write the same session/chat under
+`{MCSK_transcript_archive}/{SESSION}/`; default `{MCSK_heavy_dev}/transcript_archive`).
 
 1. Save the script below as `~/.claude/hooks/context_watch.py` and make it executable
    (`chmod +x ~/.claude/hooks/context_watch.py`).
@@ -45,14 +48,14 @@ Requirements: `python3` (standard library only). Choose a local directory on dis
      "limit_tokens": 1000000,
      "warn_pct": [70, 80, 85, 90, 95],
      "severity": {"70": "normal", "80": "normal", "85": "high", "90": "critical", "95": "critical"},
-     "archive_dir": "<local path for archived transcripts>",
+     "archive_dir": "<value of MCSK_transcript_archive>",
      "memories_file": "docs/memories/MEMORIES.md"
    }
    ```
    `limit_tokens` is the auto-compaction window used when neither the env `CONTEXT_WATCH_LIMIT` nor
    the user settings' `modelSettings.<model>.autoCompactWindow` / `autoCompactWindow` set one (the
    window "tuned for the model" is not exposed; 1,000,000 matched Claude Opus 5.5 in 2026-11).
-   Create the archive directory (`mkdir -p`).
+   Ensure the archive root exists (`mkdir -p` of the `MCSK_transcript_archive` directory); the script creates per-session subdirs.
 3. Merge into `~/.claude/settings.json` (user scope: every project) — READ the file first and merge,
    never replace existing keys or hook arrays:
    ```json
@@ -102,7 +105,7 @@ One script for five hook events (it reads the event from the hook JSON on stdin)
 It never blocks anything and always exits 0 (a failure is reported on stderr only).
 
 Config: ~/.claude/hooks/context_watch.conf (JSON, optional):
-  {"limit_tokens": 1000000, "warn_pct": [70, 80, 85, 90, 95], "archive_dir": "/path/to/archive",
+  {"limit_tokens": 1000000, "warn_pct": [70, 80, 85, 90, 95], "archive_dir": "<value of MCSK_transcript_archive>",
    "memories_file": "docs/memories/MEMORIES.md"}
 The limit is taken, in order, from the env CONTEXT_WATCH_LIMIT, the user settings'
 modelSettings.<model>.autoCompactWindow / autoCompactWindow, then the config.
@@ -116,7 +119,7 @@ import time
 HOME = os.path.expanduser("~")
 CONF = os.path.join(HOME, ".claude", "hooks", "context_watch.conf")
 STATE_DIR = os.path.join(HOME, ".claude", "hooks", "state")
-DEFAULTS = {"limit_tokens": 1_000_000, "warn_pct": [70, 80, 85, 90, 95], "severity": {"70": "normal", "80": "normal", "85": "high", "90": "critical", "95": "critical"}, "archive_dir": os.path.join(HOME, ".claude", "transcript_archive"), "memories_file": "docs/memories/MEMORIES.md"}
+DEFAULTS = {"limit_tokens": 1_000_000, "warn_pct": [70, 80, 85, 90, 95], "severity": {"70": "normal", "80": "normal", "85": "high", "90": "critical", "95": "critical"}, "archive_dir": "", "memories_file": "docs/memories/MEMORIES.md"}
 TAIL_BYTES = 8 << 20  # the last replies are near the end of the transcript
 
 
@@ -222,10 +225,13 @@ def after_compact(data, c):
 
 
 def archive(event, data, c):
-    d = os.path.expanduser(c["archive_dir"])
-    os.makedirs(d, exist_ok=True)
+    if not c.get("archive_dir"):
+        print("context_watch: archive_dir (MCSK_transcript_archive) is not configured; skipping archive", file=sys.stderr)
+        return
     stamp = time.strftime("%Y%m%d-%H%M%S")
     session = data.get("session_id", "unknown")
+    d = os.path.join(os.path.expanduser(c["archive_dir"]), session)  # {MCSK_transcript_archive}/{SESSION}/
+    os.makedirs(d, exist_ok=True)
     if event == "PreCompact":
         src = os.path.expanduser(data.get("transcript_path", ""))
         if os.path.isfile(src):

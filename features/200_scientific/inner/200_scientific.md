@@ -54,9 +54,9 @@
 
 ## Memory #CSF_200_002:
 
-**Title:** Lab/POC-first experiments, per-hardware modes, multi-machine testing, outcomes ledger
+**Title:** Lab/POC-first experiments, per-hardware modes, multi-machine testing, research/POC outcomes
 
-**Tags:** experiments, lab, poc, shortcuts, hardware_modes, simd, multi_machine, ssh, outcomes_ledger
+**Tags:** experiments, lab, poc, shortcuts, hardware_modes, simd, multi_machine, ssh, outcomes
 
 ```
 1. Lab/POC first: prototype at small scale before heavy production work; prove equivalence to reference (exhaustive if domain
@@ -70,8 +70,11 @@
 4. Multi-machine testing: optimize current machine first; tuning another machine only adds/re-selects its modes without
    regressing the current one. Test via controlled SSH, store logs and independent baselines per machine (same AC/profile/memory
    rules apply).
-5. Outcomes ledger: record every measured win, loss, and tie (what vs what, numbers, hardware, conditions, evidence, rules); read
-   BEFORE designing new kernels/algorithms/scheduling, append immediately after every measurement.
+5. Research/POC outcomes: each research/POC records its own outcome in the repo, inside that research/POC's directory (project
+   convention in `900_project.md`, e.g. `_results/<research>/`) — every measured win, loss, and tie (what vs what, numbers,
+   hardware, conditions, evidence, rules); large raw datasets and build output stay under `{MCSK_heavy_dev}/<project>/...` and are
+   cited from the outcome; a single ticket may run many research/POCs, each with its own outcome. Read outcomes BEFORE designing
+   new kernels/algorithms/scheduling, append immediately after every measurement.
 ```
 
 ---

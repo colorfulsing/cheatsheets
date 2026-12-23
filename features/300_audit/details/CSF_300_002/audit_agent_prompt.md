@@ -13,9 +13,10 @@ ACN is run ONLY when the user asks. Audits inside the development process (`CSF_
    vendored / docs / build / scratch dirs (e.g. `target/`, `node_modules/`, `dist/`, `docs/`, `_results/`, `past_tales/`). Never
    tell the auditor what the project is about.
 4. **No edits** to the reviewed files while it runs; a usage-limited agent is RESUMED, not replaced.
-5. **Report:** save it VERBATIM in `docs/tickets/details/<TICKET_ID>/analysis/<YYYYMMDD>_code_audit_<title>.md` (or
-   `docs/tickets/draft/` if unticketed or no ticket pack is installed; why, range), verify each finding on the code (false
-   positives happen: record each as `CONFIRMED` / `FALSE` with its command), propose a fix each; decisions go to the user with a
+5. **Report:** save it VERBATIM using the placement defined by the installed ticket feature structure (e.g.
+   `docs/tickets/details/<TICKET_ID>/analysis/<YYYYMMDD>_code_audit_<title>.md`, or `docs/tickets/draft/` when unticketed), or in
+   the AIP when no ticket system feature is in use (record why and the range); verify each finding on the code (false positives
+   happen: record each as `CONFIRMED` / `FALSE` with its command), propose a fix each; decisions go to the user with a
    recommendation.
 6. **Fixes:** every confirmed finding (or group sharing code) is an item under `CSF_300_003`; re-audit the SAME range until clean.
 

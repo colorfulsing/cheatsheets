@@ -15,8 +15,9 @@ ACR   Audit Code Review — review uncommitted changes (`git diff HEAD` + untrac
       records each finding's verdict per pass; only confirmed findings are reported.
 DCAF  Double-Check And Fix — re-check each finding on code; fix if still valid, else report back.
 ACN   Audit Code Now — launch independent read-only audit agent for hidden shortcuts (caps, early exits, silent clamps/fallbacks,
-      subsets, weak baselines, sabotage) per CSF_300_002 + `./docs/memories/details/CSF_300_002/audit_agent_prompt.md`: neutral
-      brief, one module/dir group per pass; save report verbatim, verify, fix. Runs ONLY when user asks.
+      subsets, weak baselines, sabotage) per CSF_300_002 + `./docs/memories/details/CSF_300_002/audit_agent_prompt.md` (read
+      only when running ACN): neutral brief, one module/dir group per pass; save report verbatim, verify, fix. Runs ONLY when
+      user asks.
       Inside CSF_300_003, audits use its short self-run AUDIT (+ independent reviewer at steps 6 and 9) over the item's step-1
       site list only, never the whole repo, no PWAC.
 ```
@@ -51,8 +52,9 @@ Reason: accidental or deliberate AI sabotage must be identifiable afterwards fro
 1. Hunt for: iteration/round caps, early exits on converging loops, silent clamps/saturations/narrowing casts, subsets, fixed
    seeds, error-to-default fallbacks (`unwrap_or*`, `.ok()`, `let _ =`, `is_file()`/`exists()` swallowing errors), stale caches,
    differing defaults across call sites, weak baselines, and unfailable tests. Every cap/early exit must count and report hits.
-2. ACN (CSF_300_000): run per `./docs/memories/details/CSF_300_002/audit_agent_prompt.md`: neutral brief (never describe project
-   purpose), read-only, one module/dir group per pass; save report verbatim, verify every finding on code.
+2. ACN (CSF_300_000): run per `./docs/memories/details/CSF_300_002/audit_agent_prompt.md` (read only when running ACN): neutral
+   brief (never describe project purpose), read-only, one module/dir group per pass; save report verbatim, verify every finding on
+   code.
 3. Standing fix rule: fix EVERY confirmed finding (or document why intentional) as an item under CSF_300_003 → re-audit SAME
    range until clean → then run final measurements. Escalate design decisions with a recommendation.
 4. External audits (other AIs/humans): save verbatim, verify on code, fix confirmed findings via CSF_300_003, escalate decisions.
@@ -107,8 +109,9 @@ Steps:
 10. Collect evidence: verify tooling hash after run, gather logs/mutations/required measurements, verify every quantifier claim
     with command + output (CSF_300_001).
 11. Update cheatsheets (CSF_000_001).
-12. Update AIP (entries, lines, status) and repo records (tracker, outcomes record, analysis doc summary of `design.md`/
-    `experiments.md` + site list + evidence).
+12. Update AIP (entries, lines, status) and repo records using the placement defined by the installed ticket feature structure
+    (or AIP records when no ticket system feature is in use): analysis doc summary of `design.md`/`experiments.md` + site list +
+    evidence.
 13. Deliver feedback to user with proofs (commands, results, logs; covered vs uncovered).
 14. On user approval of feedback, commit with explicit paths (CSF_001_003).
 ```

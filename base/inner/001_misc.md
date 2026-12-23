@@ -80,8 +80,8 @@ report and track deferred updates.
 **Tags:** disk_space, target_dir, cargo, tmp, tmpfs, artifacts, results
 
 ```
-1. Keep heavy artifacts (large datasets, models, caches, worktrees, build output) in a dedicated external workspace when
-   configured, never inside the repo or on a small system disk.
+1. Keep heavy artifacts (large datasets, models, caches, worktrees, build output) in the dedicated external workspace (the
+   `MCSK_heavy_dev` local key; if local keys are not set up yet, ask the user), never inside the repo or on a small system disk.
 2. Give each project/workspace its own build target dir (shared dirs overwrite same-named binaries). For Cargo external targets,
    use machine-local `.cargo/config.toml` excluded via `.git/info/exclude` (never committed) or `CARGO_TARGET_DIR`; run `cargo`
    inside the project dir (not `--manifest-path` from root). Check free space around builds; never delete a target dir in use.

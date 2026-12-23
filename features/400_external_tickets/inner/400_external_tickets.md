@@ -9,7 +9,7 @@
 ```
 For projects using an external tracker (Jira, GitHub Issues, GitLab Issues, Linear):
 1. Declaration: `900_project.md` declares tracker type, project acronym (`ED`, `GH`, `GL`), CLI/MCP workflow, and whether
-   `docs/tickets/` is git-ignored (default here) or committed.
+   `docs/tickets/` is git-ignored (default here) or committed; if undeclared, ask the user before creating ticketed docs/AIP.
 2. External first: track epics, stories/subtasks, and status in the external tracker — no local `artifacts/` dir (ticket and
    subtask descriptions are the stories).
 3. ID mapping: normalize external numbers to `<ACRONYM><NNNN>` (no hyphen, 4-digit zero-padded, e.g. Jira `ED-42` or GitHub
