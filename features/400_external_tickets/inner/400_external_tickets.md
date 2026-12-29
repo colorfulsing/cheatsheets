@@ -44,15 +44,19 @@ Commands: `ttc check|capabilities|list|create|subtask|attach|comment|promote|edi
 `--json`, `--dry-run`, `--project-root PATH`; `ttc config init/check`, `ttc project init`.
 `ttc edit <ID> --description-file <md>` updates the description (Jira: markdown -> ADF, so headings,
 grouped bullet/ordered lists, `code`, **bold**, *italic*, [links](url) render; tables/nested lists
-stay plain). `ttc transition <ID> --list` shows transitions; `ttc transition <ID> --to "<status>"` applies
-one (matches the transition name or destination status, case-insensitive).
+stay plain; GitHub/GitLab: plain description text). `ttc transition <ID> --list` shows transitions;
+`ttc transition <ID> --to "<status>"` applies one: Jira matches transition name or destination status
+(case-insensitive); GitHub/GitLab support open/closed state transitions (`open`/`closed`, aliases
+`opened`/`reopen`/`close` accepted).
 Capabilities (`ttc capabilities` reports create/list/attach/comment/promote_to_epic/create_subticket/
 update_description/transition): Jira create/list/attach/comment/subtask native, promote conditional,
-update_description/transition native; GitHub attach/update_description/transition unsupported, promote/subtask
-emulated; GitLab attach/subtask emulated, update_description/transition unsupported, promote plan-gated.
+update_description/transition native; GitHub attach unsupported, promote/subtask emulated,
+update_description/transition native (open/closed); GitLab attach/subtask emulated, promote plan-gated,
+update_description/transition native (open/closed).
 Jira scoped-API-token scopes needed: `read:jira-work`, `write:jira-work`, `read:jira-user` (classic
 tokens instead need project permissions Browse Projects / Create Issues / Edit Issues / Transition
-Issues / Add Comments / Create Attachments). Never invent IDs; use the created key.
+Issues / Add Comments / Create Attachments). GitHub tokens need issue read/write access; GitLab tokens
+need `api` scope. Never invent IDs; use the created key.
 Full guide: `./docs/memories/details/CSF_400_001/tiny_ticket_cli.md` (read only when installing, configuring,
 or troubleshooting `ttc`).
 ```

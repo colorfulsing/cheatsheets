@@ -421,7 +421,7 @@ mod tests {
 
     #[test]
     fn rejects_jira_project_prefix_mismatch() {
-        let json = r#"{ "system": "jira", "prefix": "ED", "project": "ED" }"#;
+        let json = r#"{ "system": "jira", "prefix": "ED", "project": "OTHER" }"#;
         let config: ProjectConfig = serde_json::from_str(json).unwrap();
         assert!(config.validate().is_err());
     }

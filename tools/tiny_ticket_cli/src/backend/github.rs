@@ -206,8 +206,8 @@ impl TicketSystem for GithubBackend {
             comment: Capability::Native,
             promote_to_epic: Capability::Emulated,
             create_subticket: Capability::Emulated,
-            update_description: Capability::Unsupported,
-            transition: Capability::Unsupported,
+            update_description: Capability::Native,
+            transition: Capability::Native,
         }
     }
 
@@ -284,22 +284,39 @@ impl TicketSystem for GithubBackend {
         Ok(())
     }
 
-    fn update_description(&self, _id: &TicketId, _description: &str) -> Result<()> {
-        Err(Error::Unsupported(
-            "editing descriptions is not implemented for GitHub".into(),
-        ))
+    fn update_description(&self, id: &TicketId, description: &str) -> Result<()> {
+        let payload = json!({ "body": description });
+        let response = self
+            .request(
+                reqwest::Method::PATCH,
+                &self.issue_path(&id.number_string()),
+            )
+            .json(&payload)
+            .send()?;
+        if !response.status().is_success() {
+            return Err(self.error_from_response(response, "update description"));
+        }
+        Ok(())
     }
 
     fn list_transitions(&self, _id: &TicketId) -> Result<Vec<String>> {
-        Err(Error::Unsupported(
-            "status transitions are not supported by GitHub issues".into(),
-        ))
+        Ok(vec!["open".to_string(), "closed".to_string()])
     }
 
-    fn transition(&self, _id: &TicketId, _to: &str) -> Result<String> {
-        Err(Error::Unsupported(
-            "status transitions are not supported by GitHub issues".into(),
-        ))
+    fn transition(&self, id: &TicketId, to: &str) -> Result<String> {
+        let state = normalize_transition_state(to)?;
+        let payload = json!({ "state": state });
+        let response = self
+            .request(
+                reqwest::Method::PATCH,
+                &self.issue_path(&id.number_string()),
+            )
+            .json(&payload)
+            .send()?;
+        if !response.status().is_success() {
+            return Err(self.error_from_response(response, "transition"));
+        }
+        Ok(state.to_string())
     }
 
     fn promote_to_epic(&self, id: &TicketId) -> Result<()> {
@@ -315,6 +332,17 @@ impl TicketSystem for GithubBackend {
             return Err(self.error_from_response(response, "promote to epic (label)"));
         }
         Ok(())
+    }
+}
+
+fn normalize_transition_state(to: &str) -> Result<&'static str> {
+    let normalized = to.trim().to_ascii_lowercase();
+    match normalized.as_str() {
+        "open" | "opened" | "reopen" => Ok("open"),
+        "closed" | "close" => Ok("closed"),
+        other => Err(Error::InvalidArgument(format!(
+            "unknown GitHub transition {other:?}; available: open, closed"
+        ))),
     }
 }
 
@@ -337,5 +365,16 @@ mod tests {
             backend.issue_path("42"),
             "/repos/my_user/my_repository/issues/42"
         );
+        let caps = backend.capabilities();
+        assert_eq!(caps.update_description, Capability::Native);
+        assert_eq!(caps.transition, Capability::Native);
+    }
+
+    #[test]
+    fn transition_state_maps_open_and_closed() {
+        assert_eq!(normalize_transition_state("open").unwrap(), "open");
+        assert_eq!(normalize_transition_state("reopen").unwrap(), "open");
+        assert_eq!(normalize_transition_state("closed").unwrap(), "closed");
+        assert!(normalize_transition_state("done").is_err());
     }
 }

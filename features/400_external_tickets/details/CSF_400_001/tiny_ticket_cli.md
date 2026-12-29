@@ -3,9 +3,9 @@
 Detail of memory **CSF_400_001** (`docs/memories/inner/400_external_tickets.md`).
 Read when installing, configuring, or troubleshooting the external-ticket CLI.
 
-`ttc` is a thin REST client, not an SDK. It has no delete or arbitrary value-edit command; Jira
-supports `edit` (description, markdown -> ADF) and `transition` (list/apply workflow status), and
-GitHub/GitLab return unsupported for those.
+`ttc` is a thin REST client, not an SDK. It has no delete or arbitrary value-edit command; all
+supported backends provide `edit` (description) and `transition` (Jira: workflow status transitions;
+GitHub/GitLab: open/closed state transitions).
 
 ## 1. Install
 
@@ -197,10 +197,11 @@ ttc id ED-42          # -> ED0042 / ED-42 / 42
   `{canonical,jira_key,number,prefix}`.
 - `create --parent ID` creates a sub-ticket; `subtask` is an alias.
 - `promote` only accepts `--to epic`; other values are rejected.
-- `edit` replaces the description (markdown rendered to ADF when `api_version = 3`); input from
-  `--description`, `--description-file`, or stdin.
-- `transition --list` prints `transition name -> destination status`; `--to STATUS` matches the
-  transition name or the destination status (case-insensitive).
+- `edit` replaces the description (Jira renders markdown to ADF when `api_version = 3`; GitHub and
+  GitLab accept plain description text); input from `--description`, `--description-file`, or stdin.
+- `transition --list` prints `transition name -> destination status` on Jira or `open`/`closed` on
+  GitHub/GitLab; `--to STATUS` matches the transition name or destination status (case-insensitive)
+  on Jira and accepts `open`/`closed` (plus `opened`/`reopen`/`close`) on GitHub/GitLab.
 - `comment` reads stdin when neither `--body` nor `--body-file` is given.
 - `attach` accepts multiple files.
 - `list` defaults to 20 items; the table columns are id, kind, status, title.
@@ -232,8 +233,8 @@ ttc id ED-42          # -> ED0042 / ED-42 / 42
 | comment | native | native | native |
 | promote to EPIC | conditional (issue type scheme/workflow may refuse) | emulated (`epic` label) | plan-gated (group-level Epics, paid plan) |
 | create sub-ticket | native (`parent` + `Sub-task`) | emulated (task-list line in parent body) | emulated (linked issue + note) |
-| edit description (`update_description`) | native (markdown -> ADF) | unsupported | unsupported |
-| transition | native (`--list` / `--to`) | unsupported | unsupported |
+| edit description (`update_description`) | native (markdown -> ADF) | native (plain text) | native (plain text) |
+| transition | native (`--list` / `--to`) | native (open/closed state) | native (open/closed state) |
 
 `ttc capabilities` reports the actual values (including `update_description` and `transition`).
 Unsupported operations exit with code `3`.
@@ -251,9 +252,9 @@ Never invent an ID: read the created key or ask the user.
 - Tokens are never printed; HTTP error bodies are truncated and the token is redacted.
 - Use a dedicated Jira service account with only Browse Projects, Create Issues, Create
   Attachments, Add Comments, Edit Issues (for `edit` and `promote`), and Transition Issues (for
-  `transition`).
+  `transition`). GitHub needs issue read/write access; GitLab needs `api` scope (see tool README).
 - The tool has no delete or arbitrary value-edit command by design; `edit` (description) and
-  `transition` (workflow status) are supported on Jira and return unsupported on GitHub/GitLab.
+  `transition` (Jira workflow status; GitHub/GitLab open/closed state) are supported.
 - Scoped tokens: `read:jira-work`, `write:jira-work`, `read:jira-user`. Do not grant
   `manage:jira-project`, `manage:jira-configuration`, delete scopes, or admin scopes.
 

@@ -188,8 +188,8 @@ cargo install --path tools/tiny_ticket_cli
 ```
 
 Features:
-- Jira, GitHub, and GitLab backends (Jira supports the most operations, including description edits
-  and workflow transitions).
+- Jira, GitHub, and GitLab backends: all support description edits and transitions (Jira workflow
+  transitions; GitHub/GitLab open/closed state); Jira supports the most native operations.
 - Commands: `check`, `capabilities`, `list`, `create`, `subtask`, `attach`, `comment`, `promote`,
   `edit`, `transition`, `id`, `config init/check`, `project init`.
 - Global flags: `--json`, `--dry-run`, `--project-root PATH`.

@@ -123,8 +123,8 @@ impl TicketSystem for GitlabBackend {
             comment: Capability::Native,
             promote_to_epic: Capability::PlanGated,
             create_subticket: Capability::Emulated,
-            update_description: Capability::Unsupported,
-            transition: Capability::Unsupported,
+            update_description: Capability::Native,
+            transition: Capability::Native,
         }
     }
 
@@ -308,28 +308,50 @@ impl TicketSystem for GitlabBackend {
         Ok(())
     }
 
-    fn update_description(&self, _id: &TicketId, _description: &str) -> Result<()> {
-        Err(Error::Unsupported(
-            "editing descriptions is not implemented for GitLab".into(),
-        ))
+    fn update_description(&self, id: &TicketId, description: &str) -> Result<()> {
+        let payload = json!({ "description": description });
+        let response = self
+            .request(reqwest::Method::PUT, &self.issue_path(&id.number_string()))
+            .json(&payload)
+            .send()?;
+        if !response.status().is_success() {
+            return Err(self.error_from_response(response, "update description"));
+        }
+        Ok(())
     }
 
     fn list_transitions(&self, _id: &TicketId) -> Result<Vec<String>> {
-        Err(Error::Unsupported(
-            "status transitions are not supported by GitLab issues".into(),
-        ))
+        Ok(vec!["open".to_string(), "closed".to_string()])
     }
 
-    fn transition(&self, _id: &TicketId, _to: &str) -> Result<String> {
-        Err(Error::Unsupported(
-            "status transitions are not supported by GitLab issues".into(),
-        ))
+    fn transition(&self, id: &TicketId, to: &str) -> Result<String> {
+        let (event, status) = normalize_transition(to)?;
+        let payload = json!({ "state_event": event });
+        let response = self
+            .request(reqwest::Method::PUT, &self.issue_path(&id.number_string()))
+            .json(&payload)
+            .send()?;
+        if !response.status().is_success() {
+            return Err(self.error_from_response(response, "transition"));
+        }
+        Ok(status.to_string())
     }
 
     fn promote_to_epic(&self, _id: &TicketId) -> Result<()> {
         Err(Error::Unsupported(
             "GitLab Epics are group-level and require a paid plan; a project issue cannot be promoted to an Epic via the REST API".into(),
         ))
+    }
+}
+
+fn normalize_transition(to: &str) -> Result<(&'static str, &'static str)> {
+    let normalized = to.trim().to_ascii_lowercase();
+    match normalized.as_str() {
+        "open" | "opened" | "reopen" => Ok(("reopen", "open")),
+        "closed" | "close" => Ok(("close", "closed")),
+        other => Err(Error::InvalidArgument(format!(
+            "unknown GitLab transition {other:?}; available: open, closed"
+        ))),
     }
 }
 
@@ -365,5 +387,16 @@ mod tests {
             client: Client::new(),
         };
         assert_eq!(backend.project_segment(), "12345678");
+        let caps = backend.capabilities();
+        assert_eq!(caps.update_description, Capability::Native);
+        assert_eq!(caps.transition, Capability::Native);
+    }
+
+    #[test]
+    fn transition_maps_open_and_closed() {
+        assert_eq!(normalize_transition("open").unwrap(), ("reopen", "open"));
+        assert_eq!(normalize_transition("opened").unwrap(), ("reopen", "open"));
+        assert_eq!(normalize_transition("closed").unwrap(), ("close", "closed"));
+        assert!(normalize_transition("done").is_err());
     }
 }

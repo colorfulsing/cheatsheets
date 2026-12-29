@@ -106,7 +106,7 @@ mod tests {
 
     #[test]
     fn rejects_foreign_prefix() {
-        assert!(TicketId::parse("ED-42", "ED").is_err());
+        assert!(TicketId::parse("GH-42", "ED").is_err());
     }
 
     #[test]
